@@ -4,8 +4,8 @@
 
 import * as store from '../store.js';
 import { issues, freeDaysInfo, stageInfo, missingDocs, statusLabel, isActive } from '../calc.js';
-import { esc, money } from '../util.js';
-import { APP } from '../schema.js';
+import { esc, money, daysPhrase, docsPhrase } from '../util.js';
+import { APP, COST_KEYS } from '../schema.js';
 import { canPrompt, isStandalone, promptInstall, isIOS } from '../install.js';
 
 function alertRow(item) {
@@ -36,10 +36,7 @@ export default function home() {
   }).length;
   const missing = active.filter((f) => missingDocs(f).length > 0).length;
   const stuck = active.filter((f) => stageInfo(f).stuck || f.onHold).length;
-  const costs = files.reduce((sum, f) => {
-    return sum + ['duty', 'vat', 'groundRent', 'clearanceFee', 'portFees', 'transport', 'otherCost']
-      .reduce((s, k) => s + (Number(f[k]) || 0), 0);
-  }, 0);
+  const costs = files.reduce((sum, f) => sum + COST_KEYS.reduce((s, k) => s + (Number(f[k]) || 0), 0), 0);
 
   const recent = store.sorted().slice(0, 5);
 
@@ -67,7 +64,7 @@ export default function home() {
       <div class="section-head"><h2 class="section-title">نظرة سريعة</h2></div>
       <div class="stat-grid">
         <div class="stat"><div class="stat-label">ملفات مفتوحة</div><div class="stat-value">${active.length}</div></div>
-        <div class="stat"><div class="stat-label">٣ أيام أو أقل</div><div class="stat-value ${critical ? 'danger' : ''}">${critical}</div></div>
+        <div class="stat"><div class="stat-label">3 أيام أو أقل</div><div class="stat-value ${critical ? 'danger' : ''}">${critical}</div></div>
         <div class="stat"><div class="stat-label">وثائق ناقصة</div><div class="stat-value ${missing ? 'warn' : ''}">${missing}</div></div>
         <div class="stat"><div class="stat-label">متوقف</div><div class="stat-value ${stuck ? 'warn' : ''}">${stuck}</div></div>
       </div>
@@ -110,10 +107,10 @@ export function fileRow(f) {
   const label = statusLabel(f);
   const daysBadge = fd.known
     ? fd.daysLeft < 0
-      ? `<span class="badge danger">تأخير ${fd.late} يوم</span>`
+      ? `<span class="badge danger">تأخير ${daysPhrase(fd.late)}</span>`
       : fd.daysLeft <= APP.warnDays
-        ? `<span class="badge warn">متبقي ${fd.daysLeft} يوم</span>`
-        : `<span class="badge">${fd.daysLeft} يوم متاح</span>`
+        ? `<span class="badge warn">متبقي ${daysPhrase(fd.daysLeft)}</span>`
+        : `<span class="badge">متاح ${daysPhrase(fd.daysLeft)}</span>`
     : '';
   const miss = missingDocs(f).length;
   return `
@@ -126,8 +123,8 @@ export function fileRow(f) {
     <div class="file-client">${esc(f.client || 'بدون عميل')}${f.goodsDesc ? ' · ' + esc(f.goodsDesc) : ''}</div>
     <div class="file-meta">
       ${daysBadge}
-      ${miss ? `<span class="badge warn">${miss} مستند ناقص</span>` : `<span class="badge ok">المستندات كاملة</span>`}
-      ${st.stuck ? `<span class="badge danger">متوقف ${st.sinceCurrent} يوم</span>` : ''}
+      ${miss ? `<span class="badge warn">${miss} ${docsPhrase(miss)}</span>` : `<span class="badge ok">المستندات كاملة</span>`}
+      ${st.stuck ? `<span class="badge danger">متوقف ${daysPhrase(st.sinceCurrent)}</span>` : ''}
     </div>
     <div class="file-progress">
       <div class="progress ${st.done ? 'done' : ''}"><i style="width:${st.progress}%"></i></div>

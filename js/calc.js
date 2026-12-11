@@ -3,7 +3,7 @@
    ============================================================ */
 
 import { APP, STAGES, DOCS, COST_KEYS } from './schema.js';
-import { num, daysSince, dayDiff } from './util.js';
+import { num, daysSince, dayDiff, daysPhrase, docsPhrase, todayISO } from './util.js';
 
 /* الأيام المتاحة في الميناء قبل بدء الأرضيات */
 export function freeDaysInfo(s) {
@@ -36,6 +36,22 @@ export function stageInfo(s) {
   const sinceCurrent = current ? daysSince(s.stages[current.key]) : null;
   const stuck = !!current && !done && sinceCurrent !== null && sinceCurrent >= APP.stuckDays && !s.onHold;
   return { idx, current, next, done, sinceCurrent, stuck, progress: Math.round(((idx + 1) / STAGES.length) * 100) };
+}
+
+/* صلاحية رقم ACID: 6 شهور من الإصدار */
+export function acidInfo(s) {
+  if (!s.acidDate) return { known: false };
+  const d = parseDateAddMonths(s.acidDate, APP.acidMonths);
+  const left = dayDiff(todayISO(), d);
+  return { known: true, expiry: d, daysLeft: left, warn: left !== null && left <= APP.acidWarnDays };
+}
+
+function parseDateAddMonths(iso, months) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  if (!m) return '';
+  const d = new Date(Number(m[1]), Number(m[2]) - 1 + months, Number(m[3]));
+  const p = (x) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 export function statusLabel(s) {
@@ -75,16 +91,20 @@ export function issues(s) {
   const st = stageInfo(s);
   if (s.onHold) list.push({ kind: 'hold', sev: 0, label: 'متوقف', detail: s.holdReason || 'الملف متوقف' });
   if (fd.known && fd.daysLeft < 0) {
-    list.push({ kind: 'late', sev: 0, label: `تأخير ${fd.late} يوم`, detail: `غرامة الأرضيات شغالة في ${s.port || 'الميناء'}` });
+    list.push({ kind: 'late', sev: 0, label: `تأخير ${daysPhrase(fd.late)}`, detail: `غرامة الأرضيات شغالة في ${s.port || 'الميناء'}` });
   } else if (fd.known && fd.daysLeft <= APP.warnDays) {
-    list.push({ kind: 'days', sev: 1, label: fd.daysLeft === 0 ? 'آخر يوم مجاني' : `متبقي ${fd.daysLeft} يوم`, detail: `الأيام المجانية تخلص ${s.port || 'الميناء'}` });
+    list.push({ kind: 'days', sev: 1, label: fd.daysLeft === 0 ? 'آخر يوم مجاني' : `متبقي ${daysPhrase(fd.daysLeft)}`, detail: `الأيام المجانية تخلص ${s.port || 'الميناء'}` });
   }
   const miss = missingDocs(s);
   if (miss.length && !st.done) {
-    list.push({ kind: 'docs', sev: 2, label: `${miss.length} مستند ناقص`, detail: miss.slice(0, 3).map((d) => d.label).join(' · ') });
+    list.push({ kind: 'docs', sev: 2, label: `${miss.length} ${docsPhrase(miss.length)}`, detail: miss.slice(0, 3).map((d) => d.label).join(' · ') });
+  }
+  const ai = acidInfo(s);
+  if (ai.known && ai.warn && !st.done) {
+    list.push({ kind: 'acid', sev: 2, label: 'ACID قرب ينتهي', detail: `صلاحية ACID تنتهي بعد ${daysPhrase(Math.max(0, ai.daysLeft))}` });
   }
   if (st.stuck) {
-    list.push({ kind: 'stuck', sev: 2, label: `متوقف عند ${st.current.short}`, detail: `${st.sinceCurrent} يوم بدون حركة` });
+    list.push({ kind: 'stuck', sev: 2, label: `متوقف عند ${st.current.short}`, detail: `${daysPhrase(st.sinceCurrent)} بدون حركة` });
   }
   return list.sort((a, b) => a.sev - b.sev);
 }

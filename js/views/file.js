@@ -4,8 +4,8 @@
 
 import * as store from '../store.js';
 import { APP, STAGES, DOCS, GROUPS, COST_KEYS, fieldByKey } from '../schema.js';
-import { freeDaysInfo, stageInfo, missingDocs, docsDone, costsTotal, cifValue, statusLabel } from '../calc.js';
-import { esc, money, plain, fmtDate, todayISO, openSheet, closeSheet, toast, confirmSheet, parseISO } from '../util.js';
+import { freeDaysInfo, stageInfo, missingDocs, docsDone, costsTotal, cifValue, statusLabel, acidInfo } from '../calc.js';
+import { esc, money, plain, fmtDate, todayISO, openSheet, toast, confirmSheet, dayUnitLeft, dayUnitLate, daysPhrase } from '../util.js';
 
 function daysCard(f) {
   const fd = freeDaysInfo(f);
@@ -19,14 +19,14 @@ function daysCard(f) {
   const cls = fd.daysLeft < 0 || fd.daysLeft <= APP.warnDays ? (fd.daysLeft < 0 ? 'crit' : 'warn') : 'ok';
   const pct = Math.max(0, Math.min(100, (fd.used / fd.free) * 100));
   const big = fd.daysLeft < 0 ? fd.late : fd.daysLeft;
-  const unit = fd.daysLeft < 0 ? 'يوم تأخير' : fd.daysLeft === 0 ? 'آخر يوم' : 'يوم متبقي';
+  const unit = fd.daysLeft < 0 ? dayUnitLate(fd.late) : fd.daysLeft === 0 ? 'آخر يوم مجاني' : dayUnitLeft(fd.daysLeft);
   return `<div class="days-card ${cls}">
     <div class="days-top"><span>الأيام المجانية في ${esc(f.port || 'الميناء')}</span><span>${fd.free} يوم</span></div>
     <div class="days-value"><span class="days-num">${big}</span><span class="days-unit">${unit}</span></div>
     <div class="days-sub">${fd.daysLeft < 0
-      ? `الأرضيات شغالة من ${Math.abs(fd.daysLeft)} يوم — لازم إفراج فورًا`
+      ? `الأرضيات شغالة من ${daysPhrase(Math.abs(fd.daysLeft))} — لازم إفراج فورًا`
       : fd.daysLeft <= APP.warnDays
-        ? `تحذير: باقي ${fd.daysLeft} يوم وتبدأ الأرضيات`
+        ? `تحذير: باقي ${daysPhrase(fd.daysLeft)} وتبدأ الأرضيات`
         : `بدأت ${fd.used} يوم من أصل ${fd.free}`}</div>
     <div class="days-bar"><i style="width:${pct}%"></i></div>
   </div>`;
@@ -81,6 +81,12 @@ function dataSections(f) {
       const isNum = fld.type === 'number' && ['invoiceValue', 'freight', 'insurance'].includes(fld.key);
       const text = isNum ? money(v, f.currency || '') : fmtVal(fld, v);
       rows.push(`<div class="kv-row"><div class="kv-k">${esc(fld.label)}</div><div class="kv-v ${isNum ? 'mono' : ''}">${esc(text)}</div></div>`);
+    }
+    if (g.key === 'file') {
+      const ai = acidInfo(f);
+      if (ai.known) {
+        rows.push(`<div class="kv-row"><div class="kv-k">صلاحية ACID</div><div class="kv-v ${ai.warn ? '' : 'mono'}" style="${ai.warn ? 'color:#b3261e' : ''}">${esc(fmtDate(ai.expiry))}${ai.warn ? ` · باقي ${esc(daysPhrase(Math.max(0, ai.daysLeft)))}` : ''}</div></div>`);
+      }
     }
     if (g.key === 'goods' && (Number(f.invoiceValue) || Number(f.freight) || Number(f.insurance))) {
       rows.push(`<div class="kv-row"><div class="kv-k">القيمة التقديرية CIF</div><div class="kv-v mono">${esc(money(cifValue(f), f.currency || ''))}</div></div>`);
@@ -156,6 +162,13 @@ export default function fileView({ param }) {
 
     ${dataSections(f)}
 
+    ${f.log && f.log.length ? `<section class="section">
+      <div class="section-head"><h2 class="section-title">سجل الحركة</h2><span class="tiny muted">${f.log.length}</span></div>
+      <div class="list-card">
+        ${f.log.slice(0, 20).map((l) => `<div class="kv-row"><div class="kv-k" style="flex:0 0 38%">${esc(fmtDate((l.ts || '').slice(0, 10), false))}</div><div class="kv-v" style="font-weight:500">${esc(l.text)}</div></div>`).join('')}
+      </div>
+    </section>` : ''}
+
     ${f.notes ? `<section class="section">
       <div class="section-head"><h2 class="section-title">ملاحظات</h2></div>
       <div class="list-card card-pad" style="white-space:pre-wrap;font-size:13px">${esc(f.notes)}</div>
@@ -212,6 +225,7 @@ function stageSheet(fileId, stageKey) {
         label: 'مسح التاريخ', kind: 'ghost', onClick: async () => {
           const s = store.byId(fileId);
           s.stages[stageKey] = '';
+          store.addLog(s, `مسح تاريخ: ${stage.label}`);
           await store.save(s);
           toast('تم مسح التاريخ');
         },
@@ -221,6 +235,7 @@ function stageSheet(fileId, stageKey) {
           const v = wrap.querySelector('#stageDate').value;
           const s = store.byId(fileId);
           s.stages[stageKey] = v;
+          store.addLog(s, `تم تسجيل ${stage.label} بتاريخ ${fmtDate(v)}`);
           store.save(s);
           toast('تم تسجيل ' + stage.short);
         },
@@ -237,6 +252,7 @@ function docTap(fileId, docKey) {
   if (!row.done) {
     const s = store.byId(fileId);
     s.docs[docKey] = { ...row, done: true, date: todayISO() };
+    store.addLog(s, `تم استلام ${doc.label}`);
     store.save(s);
     toast(`تم تأكيد: ${doc.label}`);
     return;
@@ -259,6 +275,7 @@ function docTap(fileId, docKey) {
         label: 'إلغاء التأكيد', kind: 'ghost', onClick: () => {
           const s = store.byId(fileId);
           s.docs[docKey] = { done: false, date: '', note: row.note || '' };
+          store.addLog(s, `إلغاء تأكيد ${doc.label}`);
           store.save(s);
           toast('تم إلغاء التأكيد');
         },
@@ -271,6 +288,7 @@ function docTap(fileId, docKey) {
             date: wrap.querySelector('#docDate').value,
             note: wrap.querySelector('#docNote').value.trim(),
           };
+          store.addLog(s, `تم استلام ${doc.label}`);
           store.save(s);
           toast('تم الحفظ');
         },

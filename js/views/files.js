@@ -10,7 +10,7 @@ import { esc } from '../util.js';
 
 const FILTERS = [
   { key: 'all', label: 'الكل', test: () => true },
-  { key: 'critical', label: '٣ أيام أو أقل', test: (f) => { const d = freeDaysInfo(f); return d.known && d.daysLeft <= APP.warnDays; } },
+  { key: 'critical', label: '3 أيام أو أقل', test: (f) => { const d = freeDaysInfo(f); return d.known && d.daysLeft <= APP.warnDays; } },
   { key: 'docs', label: 'وثائق ناقصة', test: (f) => missingDocs(f).length > 0 && isActive(f) },
   { key: 'stuck', label: 'متوقف', test: (f) => stageInfo(f).stuck || f.onHold },
   { key: 'open', label: 'مفتوح', test: (f) => isActive(f) },

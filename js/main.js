@@ -89,7 +89,7 @@ function render() {
   viewEl.innerHTML = result.html;
   if (result.mount) result.mount(viewEl);
   setActiveTab(route.tab);
-  document.title = `${result.title || 'تخليص'} — تخليص`;
+  document.title = (result.title && result.title !== 'تخليص') ? `${result.title} — تخليص` : 'تخليص — متابعة التخليص الجمركي';
 
   const key = name + '/' + param;
   const y = scrollPositions[key];

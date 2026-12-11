@@ -113,6 +113,7 @@ export default function formView({ param, name }) {
           out.docs = data.docs;
           out.stages = data.stages;
         }
+        if (editing) store.addLog(out, 'تم تعديل بيانات الملف');
         const saved = await store.save(out);
         toast(editing ? 'تم حفظ التعديلات' : 'تم إنشاء الملف');
         location.hash = `#/file/${saved.id}`;

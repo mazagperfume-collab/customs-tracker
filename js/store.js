@@ -49,6 +49,13 @@ export async function init() {
   emit();
 }
 
+export function addLog(file, text) {
+  if (!file) return;
+  if (!Array.isArray(file.log)) file.log = [];
+  file.log.unshift({ ts: new Date().toISOString(), text });
+  if (file.log.length > 80) file.log.length = 80;
+}
+
 export function byId(id) {
   return state.files.find((f) => f.id === id) || null;
 }

@@ -139,6 +139,34 @@ export function toast(msg, kind = 'ok') {
   }, 2200);
 }
 
+export function daysPhrase(n) {
+  if (n === 1) return 'يوم واحد';
+  if (n === 2) return 'يومين';
+  if (n >= 3 && n <= 10) return `${n} أيام`;
+  return `${n} يوم`;
+}
+
+export function dayUnitLeft(n) {
+  if (n === 1) return 'يوم متبقي';
+  if (n === 2) return 'يومان متبقيان';
+  if (n >= 3 && n <= 10) return 'أيام متبقية';
+  return 'يوم متبقي';
+}
+
+export function dayUnitLate(n) {
+  if (n === 1) return 'يوم تأخير';
+  if (n === 2) return 'يومَي تأخير';
+  if (n >= 3 && n <= 10) return 'أيام تأخير';
+  return 'يوم تأخير';
+}
+
+export function docsPhrase(n) {
+  if (n === 1) return 'مستند ناقص';
+  if (n === 2) return 'مستندين ناقصين';
+  if (n >= 3 && n <= 10) return 'مستندات ناقصة';
+  return 'مستند ناقص';
+}
+
 export function confirmSheet(message, confirmLabel = 'تأكيد') {
   return new Promise((resolve) => {
     let done = false;

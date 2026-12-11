@@ -9,6 +9,8 @@ export const APP = {
   currency: 'EGP',
   warnDays: 3,
   stuckDays: 5,
+  acidMonths: 6,
+  acidWarnDays: 30,
 };
 
 export const PORTS = [
@@ -69,6 +71,7 @@ export const GROUPS = [
     fields: [
       { key: 'fileNo', label: 'رقم الملف', type: 'text', ph: 'مثال: 2026/145', req: true },
       { key: 'acidNo', label: 'رقم ACID', type: 'text', ph: 'الرقم التعريفي للشحنة' },
+      { key: 'acidDate', label: 'تاريخ إصدار ACID', type: 'date' },
       { key: 'declNo', label: 'رقم البيان الجمركي', type: 'text' },
       { key: 'declDate', label: 'تاريخ البيان', type: 'date' },
       { key: 'customsOffice', label: 'الميناء الجمركي', type: 'select', options: PORTS },
@@ -113,6 +116,7 @@ export const GROUPS = [
       { key: 'goodsDesc', label: 'وصف البضاعة', type: 'textarea' },
       { key: 'hsCode', label: 'بند التعريفة HS', type: 'text', ph: 'مثال: 3303.00.00' },
       { key: 'quantity', label: 'الكمية', type: 'text' },
+      { key: 'assessedValue', label: 'قيمة التثمين', type: 'number' },
       { key: 'invoiceValue', label: 'قيمة الفاتورة', type: 'number' },
       { key: 'currency', label: 'العملة', type: 'select', options: CURRENCIES, def: 'USD' },
       { key: 'freight', label: 'النولون', type: 'number' },
@@ -124,7 +128,9 @@ export const GROUPS = [
     label: 'التكاليف',
     fields: [
       { key: 'duty', label: 'الضريبة الجمركية', type: 'number' },
+      { key: 'tableTax', label: 'ضريبة الجدول', type: 'number' },
       { key: 'vat', label: 'ضريبة القيمة المضافة', type: 'number' },
+      { key: 'devFee', label: 'رسم تنمية الموارد', type: 'number' },
       { key: 'groundRent', label: 'الأرضيات والغرامات', type: 'number' },
       { key: 'clearanceFee', label: 'أتعاب التخليص', type: 'number' },
       { key: 'portFees', label: 'رسوم الميناء والجهات', type: 'number' },
@@ -140,7 +146,7 @@ export const GROUPS = [
   },
 ];
 
-export const COST_KEYS = ['duty', 'vat', 'groundRent', 'clearanceFee', 'portFees', 'transport', 'otherCost'];
+export const COST_KEYS = ['duty', 'tableTax', 'vat', 'devFee', 'groundRent', 'clearanceFee', 'portFees', 'transport', 'otherCost'];
 
 export function fieldByKey(key) {
   for (const g of GROUPS) for (const f of g.fields) if (f.key === key) return f;
@@ -156,6 +162,7 @@ export function emptyShipment() {
     holdReason: '',
     docs: {},
     stages: {},
+    log: [],
   };
   for (const g of GROUPS) for (const f of g.fields) s[f.key] = f.def !== undefined ? f.def : '';
   for (const d of DOCS) s.docs[d.key] = { done: false, date: '', note: '' };
