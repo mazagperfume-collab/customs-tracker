@@ -128,6 +128,7 @@ export function closeSheet(silent) {
 
 export function toast(msg, kind = 'ok') {
   const root = document.getElementById('toastRoot');
+  root.querySelectorAll('.toast').forEach((t) => t.remove());
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
   el.textContent = msg;
