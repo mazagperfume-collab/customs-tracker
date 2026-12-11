@@ -44,7 +44,7 @@ export default function settings() {
     <section class="section">
       <div class="section-head"><h2 class="section-title">بنية الملف</h2></div>
       <div class="list-card">
-        <div class="row-link"><span>حقول الملف</span><span class="tiny muted">${GROUPS.reduce((n, g) => n + g.fields.length, 0)}</span></div>
+        <div class="row-link"><span>حقول الملف</span><span class="tiny muted">${GROUPS.reduce((n, g) => n + (g.fields || []).length, 0)}</span></div>
         <div class="row-link"><span>المستندات</span><span class="tiny muted">${DOCS.length}</span></div>
         <div class="row-link"><span>المراحل</span><span class="tiny muted">${STAGES.length}</span></div>
         <div class="row-link"><span>تحذير الأيام</span><span class="tiny muted">${APP.warnDays} أيام أو أقل</span></div>
