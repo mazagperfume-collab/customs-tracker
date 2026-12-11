@@ -38,6 +38,14 @@ export const MATERIALS = ['PVC', 'PPR', 'CPVC', 'PE', 'PPH', 'Micro duct'];
 export const MATERIAL_FORMS = ['حبيبات', 'راتنج', 'مواسير', 'وصلات', 'أكسسوارات'];
 export const PACK_TYPES = ['شكارة 25 كجم', 'شكارة 20 كجم', 'باكيت', 'لفّة', 'بالة', 'كرتونة'];
 
+/* أسطر الشحنة نوعين: مادة خام أو قطعة غيار */
+export const LINE_TYPES = [
+  { key: 'material', label: 'مادة خام' },
+  { key: 'spare', label: 'قطعة غيار' },
+];
+
+export const MACHINES = ['سحب مواسير', 'حقن وصلات', 'بثق', 'تغليف'];
+
 export const FOLLOWUP_STATES = [
   { key: 'waiting', label: 'بانتظار رد المكتب' },
   { key: 'answered', label: 'تم الرد' },

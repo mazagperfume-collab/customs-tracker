@@ -96,8 +96,10 @@ function invoiceSection(f) {
       ${f.invoiceLines.map((l) => `
         <div class="inv-line">
           <div class="inv-line-main">
-            <div class="inv-line-desc">${esc(l.desc || 'صنف')}${l.code ? ` <span class="tiny muted">· ${esc(l.code)}</span>` : ''}</div>
-            <div class="tiny muted">${[l.material, l.form, l.size ? l.size + ' mm' : '', l.pn, l.spec].filter(Boolean).map((x) => esc(x)).join(' · ')}</div>
+            <div class="inv-line-desc">${esc(l.desc || 'صنف')}${l.code ? ` <span class="tiny muted">· ${esc(l.code)}</span>` : ''}${l.type === 'spare' ? ' <span class="badge" style="font-size:10px">غيار</span>' : ''}</div>
+            <div class="tiny muted">${(l.type === 'spare'
+              ? [l.machine, l.brand, l.partNo ? 'قطعة ' + l.partNo : '']
+              : [l.material, l.form, l.size ? l.size + ' mm' : '', l.pn, l.spec]).filter(Boolean).map((x) => esc(x)).join(' · ')}</div>
             <div class="tiny muted">${esc(plain(l.qty))} ${esc(l.uom || '')} × ${esc(plain(l.unit))}${l.currency ? ' ' + esc(l.currency) : ''}${num(l.weight) ? ' · ' + esc(plain(l.weight)) + ' كجم' : ''}${num(l.packages) ? ' · ' + esc(plain(l.packages)) + ' ' + esc(l.packType || 'طرد') : ''}${l.hs ? ' · HS ' + esc(l.hs) : ''}${l.origin ? ' · ' + esc(l.origin) : ''}</div>
           </div>
           <div class="inv-line-total num">${esc(plain(lineTotal(l)))}</div>

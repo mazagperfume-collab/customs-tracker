@@ -3,7 +3,7 @@
    ============================================================ */
 
 import * as store from '../store.js';
-import { GROUPS, emptyShipment, COST_GROUPS, CURRENCIES, UOMS, MATERIALS, MATERIAL_FORMS, PACK_TYPES, costLine } from '../schema.js';
+import { GROUPS, emptyShipment, COST_GROUPS, CURRENCIES, UOMS, MATERIALS, MATERIAL_FORMS, PACK_TYPES, MACHINES, costLine } from '../schema.js';
 import { esc, toast, money, plain, num, uid } from '../util.js';
 import { lineTotal } from '../calc.js';
 
@@ -42,32 +42,46 @@ function fieldHtml(f, value, data) {
 
 /* ---------- أصناف الفاتورة ---------- */
 function invoiceRow(l) {
-  return `<div class="inv-row" data-id="${esc(l.id)}">
+  const type = l.type === 'spare' ? 'spare' : 'material';
+  return `<div class="inv-row" data-id="${esc(l.id)}" data-type="${type}">
     <div class="inv-head">
-      <input class="input inv-desc" type="text" placeholder="اسم الصنف" value="${esc(l.desc || '')}">
+      <input class="input inv-desc" type="text" placeholder="اسم الصنف أو القطعة" value="${esc(l.desc || '')}">
       <button class="btn ghost btn-sm inv-del" type="button">حذف</button>
     </div>
-    <div class="inv-grid">
+    <div class="inv-type">
+      <button type="button" class="chip ${type === 'material' ? 'on' : ''}" data-set="material">مادة خام</button>
+      <button type="button" class="chip ${type === 'spare' ? 'on' : ''}" data-set="spare">قطعة غيار</button>
+    </div>
+    <div class="inv-grid mat-only" ${type === 'material' ? '' : 'hidden'}>
       <input class="input inv-material" type="text" list="matList" placeholder="المادة (PVC، PPR…)" value="${esc(l.material || '')}">
       <input class="input inv-form" type="text" list="formList" placeholder="الشكل (حبيبات، مواسير…)" value="${esc(l.form || '')}">
+    </div>
+    <div class="inv-grid spare-only" ${type === 'spare' ? '' : 'hidden'}>
+      <input class="input inv-machine" type="text" list="machineList" placeholder="نوع الماكينة" value="${esc(l.machine || '')}">
+      <input class="input inv-brand" type="text" placeholder="ماركة وموديل الماكينة" value="${esc(l.brand || '')}">
+      <input class="input inv-partno" type="text" placeholder="رقم القطعة (كتالوج)" value="${esc(l.partNo || '')}">
+    </div>
+    <div class="inv-grid">
       <input class="input inv-qty" type="number" inputmode="decimal" step="any" placeholder="الكمية" value="${esc(l.qty)}">
       <input class="input inv-uom" type="text" list="uomList" placeholder="الوحدة" value="${esc(l.uom || '')}">
       <input class="input inv-unit" type="number" inputmode="decimal" step="any" placeholder="سعر الوحدة" value="${esc(l.unit)}">
       <select class="select inv-cur">${['', ...CURRENCIES].map((c) => `<option value="${c}" ${l.currency === c ? 'selected' : ''}>${c || 'العملة'}</option>`).join('')}</select>
     </div>
     <button class="inv-more" type="button">تفاصيل أكتر</button>
-    <div class="inv-extra" ${l.size || l.pn || l.weight || l.packages || l.code || l.hs || l.origin || l.spec ? '' : 'hidden'}>
-      <div class="inv-grid">
+    <div class="inv-extra" ${l.size || l.pn || l.weight || l.packages || l.code || l.hs || l.origin || l.spec || l.packType ? '' : 'hidden'}>
+      <div class="inv-grid mat-only" ${type === 'material' ? '' : 'hidden'}>
         <input class="input inv-size" type="text" placeholder="المقاس mm" value="${esc(l.size || '')}">
         <input class="input inv-pn" type="text" placeholder="الضغط PN/bar" value="${esc(l.pn || '')}">
+        <input class="input inv-packtype" type="text" list="packList" placeholder="نوع التغليف" value="${esc(l.packType || '')}">
+      </div>
+      <input class="input inv-spec mat-only" type="text" placeholder="مواصفات / درجة" value="${esc(l.spec || '')}" style="margin-top:6px" ${type === 'material' ? '' : 'hidden'}>
+      <div class="inv-grid" style="margin-top:6px">
         <input class="input inv-weight" type="number" inputmode="decimal" step="any" placeholder="الوزن كجم" value="${esc(l.weight)}">
         <input class="input inv-packages" type="number" inputmode="decimal" step="any" placeholder="عدد الطرود" value="${esc(l.packages)}">
-        <input class="input inv-packtype" type="text" list="packList" placeholder="نوع التغليف" value="${esc(l.packType || '')}">
         <input class="input inv-code" type="text" placeholder="كود الصنف" value="${esc(l.code || '')}">
         <input class="input inv-hs" type="text" placeholder="HS" value="${esc(l.hs || '')}">
         <input class="input inv-origin" type="text" placeholder="بلد المنشأ" value="${esc(l.origin || '')}">
       </div>
-      <input class="input inv-spec" type="text" placeholder="مواصفات / درجة / أي تفاصيل" value="${esc(l.spec || '')}" style="margin-top:6px">
     </div>
     <div class="inv-foot"><span class="inv-line-total num">0</span><span class="tiny muted inv-line-meta"></span></div>
   </div>`;
@@ -87,7 +101,7 @@ function datalists() {
     }
   }
   const dl = (id, set) => `<datalist id="${id}">${[...set].map((v) => `<option value="${esc(v)}">`).join('')}</datalist>`;
-  return dl('uomList', units) + dl('matList', mats) + dl('formList', forms) + dl('packList', packs);
+  return dl('uomList', units) + dl('matList', mats) + dl('formList', forms) + dl('packList', packs) + dl('machineList', new Set(MACHINES));
 }
 
 function invoiceBlock(data) {
@@ -235,11 +249,20 @@ export default function formView({ param, name }) {
           const extra = row.querySelector('.inv-extra');
           extra.hidden = !extra.hidden;
         });
+        row.querySelectorAll('.inv-type .chip').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            const t = chip.dataset.set;
+            row.dataset.type = t;
+            row.querySelectorAll('.inv-type .chip').forEach((c) => c.classList.toggle('on', c.dataset.set === t));
+            row.querySelectorAll('.mat-only').forEach((el) => { el.hidden = t !== 'material'; });
+            row.querySelectorAll('.spare-only').forEach((el) => { el.hidden = t !== 'spare'; });
+          });
+        });
       };
       invRows.querySelectorAll('.inv-row').forEach(bindInvRow);
       root.querySelector('#addInvLine').addEventListener('click', () => {
         const wrap = document.createElement('div');
-        wrap.innerHTML = invoiceRow({ id: uid(), desc: '', material: '', form: '', qty: '', uom: '', unit: '', currency: data.currency || '', hs: '', origin: '', size: '', pn: '', spec: '', code: '', weight: '', packages: '', packType: '' });
+        wrap.innerHTML = invoiceRow({ id: uid(), type: 'material', desc: '', material: '', form: '', qty: '', uom: '', unit: '', currency: data.currency || '', hs: '', origin: '', size: '', pn: '', spec: '', code: '', weight: '', packages: '', packType: '', machine: '', brand: '', partNo: '' });
         const row = wrap.firstElementChild;
         invRows.appendChild(row);
         bindInvRow(row);
@@ -329,6 +352,10 @@ export default function formView({ param, name }) {
 
         out.invoiceLines = [...invRows.querySelectorAll('.inv-row')].map((row) => ({
           id: row.dataset.id,
+          type: row.dataset.type || 'material',
+          machine: row.querySelector('.inv-machine').value.trim(),
+          brand: row.querySelector('.inv-brand').value.trim(),
+          partNo: row.querySelector('.inv-partno').value.trim(),
           desc: row.querySelector('.inv-desc').value.trim(),
           material: row.querySelector('.inv-material').value.trim(),
           form: row.querySelector('.inv-form').value.trim(),

@@ -78,6 +78,10 @@ function normalizeLine(l) {
     weight: l.weight === '' || l.weight === undefined ? '' : num(l.weight),
     packages: l.packages === '' || l.packages === undefined ? '' : num(l.packages),
     packType: l.packType || '',
+    type: l.type === 'spare' ? 'spare' : 'material',
+    machine: l.machine || '',
+    brand: l.brand || '',
+    partNo: l.partNo || '',
   };
 }
 
@@ -259,6 +263,7 @@ export async function seedDemo() {
     { id: 'l1', desc: 'حبيبات PVC', material: 'PVC', form: 'حبيبات', spec: 'درجة أنابيب K67', qty: 20000, uom: 'كيلو', unit: 0.95, currency: 'USD', hs: '3904.10.00', origin: 'الصين', weight: 20000, packages: 800, packType: 'شكارة 25 كجم' },
     { id: 'l2', desc: 'مواسير PPR', material: 'PPR', form: 'مواسير', size: '25', pn: 'PN20', qty: 1200, uom: 'متر', unit: 1.4, currency: 'USD', hs: '3917.22.00', origin: 'تركيا', weight: 2100, packages: 40, packType: 'لفّة' },
     { id: 'l3', desc: 'وصلات CPVC', material: 'CPVC', form: 'وصلات', size: '32', pn: 'PN16', qty: 3000, uom: 'قطعة', unit: 0.55, currency: 'USD', hs: '3917.40.00', origin: 'الهند', weight: 450, packages: 30, packType: 'كرتونة' },
+    { id: 'l6', type: 'spare', desc: 'سكرو طارد 65 مم', machine: 'سحب مواسير', brand: 'Battenfeld 65-30', partNo: 'BAT-SCR-65', qty: 2, uom: 'قطعة', unit: 3800, currency: 'USD', hs: '8477.90.00', origin: 'النمسا', weight: 120, packages: 2 },
   ];
   a.stages.docs = back(12);
   a.stages.acid = back(10);
