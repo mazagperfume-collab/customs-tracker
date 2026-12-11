@@ -157,7 +157,7 @@ function normalizeSettlement(raw) {
     qty: c.qty === '' || c.qty === undefined ? '' : num(c.qty), unit: c.unit || '',
     materialId: c.materialId || '',
   })) : [];
-  if (s.ratioDirection !== 'divide') s.ratioDirection = 'multiply';
+
   return s;
 }
 
@@ -528,7 +528,7 @@ export async function seedDemo() {
       guaranteeId: g1 ? g1.id : '',
       state: 'ready',
       ratioDirection: 'multiply',
-      materials: [{ id: matId, name: 'PVC', unit: 'كيلو', importedQty: 10000, ratio: 0.85 }],
+      materials: [{ id: matId, name: 'PVC', unit: 'كيلو', importedQty: 10000, ratio: 85 }],
       certificates: [
         { id: 'cert-1', no: 'EXP-2026-11', date: back(20), product: 'مواسير 25 مم', qty: 4000, unit: 'كيلو', materialId: matId },
         { id: 'cert-2', no: 'EXP-2026-12', date: back(8), product: 'وصلات 32 مم', qty: 3500, unit: 'كيلو', materialId: matId },

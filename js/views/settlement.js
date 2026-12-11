@@ -40,9 +40,9 @@ function materialSheet(caseId, materialId) {
       </div>
     </div>
     <div class="field">
-      <label class="field-label" for="mRatio">نسبة الرقابة الصناعية</label>
+      <label class="field-label" for="mRatio">نسبة الاستخدام %</label>
       <input class="input" type="number" inputmode="decimal" step="any" id="mRatio" value="${esc(m ? m.ratio : '')}" placeholder="مثال: 0.85">
-      <div class="tiny muted" style="margin-top:3px">كمية المادة الخام المطلوبة لكل وحدة من المنتج المصدر. لو محفوظة قبل كده بتتعبأ تلقائياً.</div>
+      <div class="tiny muted" style="margin-top:3px">نسبة المادة الخام داخل المنتج المصدر، بالنسبة المئوية. مثال: 90 تعني إن كل 100 كيلو منتج مصدر فيها 90 كيلو مادة خام.</div>
     </div>`;
   openSheet({
     title: materialId ? 'تعديل مادة' : 'إضافة مادة',
@@ -162,11 +162,8 @@ export default function settlementCase({ param }) {
   const dl = settlementDeadline(s);
   const st = settlementState(s);
   const calc = settlementCalc(s);
-  const dir = s.ratioDirection === 'divide' ? 'divide' : 'multiply';
   const firstMat = (s.materials || [])[0];
-  const exampleQty = 1000;
-  const exampleRatio = firstMat && firstMat.ratio ? firstMat.ratio : 0.85;
-  const exampleOut = consumedFor(exampleQty, exampleRatio, dir);
+  const exampleRatio = firstMat && firstMat.ratio ? firstMat.ratio : 90;
 
   const matRows = calc.materials.map((r) => {
     const m = r.material;
@@ -196,7 +193,7 @@ export default function settlementCase({ param }) {
       <div class="g-main">
         <div class="g-type">${esc(c.no || 'شهادة')} ${c.product ? '· ' + esc(c.product) : ''}</div>
         <div class="tiny muted">${c.date ? esc(fmtDate(c.date)) : ''}${m ? ' · ' + esc(m.name) : ''}</div>
-        <div class="tiny muted">مصدر ${esc(plain(c.qty))} ${esc(c.unit || '')} × ${esc(plain(m ? m.ratio : 0))} = ${esc(plain(consumed))} ${esc(m ? m.unit : '')}</div>
+        <div class="tiny muted">${esc(plain(c.qty))} ${esc(c.unit || '')} × ${esc(plain(m ? m.ratio : 0))}% = ${esc(plain(consumed))} ${esc(m ? m.unit : '')}</div>
       </div>
       <span class="g-amount num">${esc(plain(consumed))}</span>
     </button>`;
@@ -224,13 +221,18 @@ export default function settlementCase({ param }) {
         <button class="btn ghost btn-sm" type="button" id="addMat">+ مادة</button></div>
       ${matRows || '<div class="card card-pad small muted">ضيف المواد المستوردة والنسبة لكل مادة.</div>'}
       <div class="card card-pad" style="margin-top:8px">
-        <div class="field-label" style="margin:0 0 4px">طريقة الحساب</div>
-        <div class="seg">
-          <button class="chip ${dir === 'multiply' ? 'on' : ''}" type="button" data-dir="multiply">المُستهلك = المصدر × النسبة</button>
-          <button class="chip ${dir === 'divide' ? 'on' : ''}" type="button" data-dir="divide">المُستهلك = المصدر ÷ النسبة</button>
+        <div class="field-label" style="margin:0 0 6px">طريقة الحساب</div>
+        <div class="small" style="line-height:1.8">
+          المستهلك = الكمية المصدرة × نسبة الاستخدام<br>
+          المتبقي = المستورد − المستهلك
+        </div>
+        <div class="example-box">
+          <div class="tiny" style="font-weight:700;margin-bottom:2px">المثال المؤكد</div>
+          <div class="tiny">مستورد 10 طن · مصدر 10 طن · نسبة 90%<br>
+          المستهلك = 10 × 90% = <b>9 طن</b> · المتبقي = 10 − 9 = <b>1 طن</b></div>
         </div>
         <div class="tiny muted" style="margin-top:6px">
-          مثال: ${esc(plain(exampleQty))} × ${esc(plain(exampleRatio))} = <b>${esc(plain(consumedFor(exampleQty, exampleRatio, dir)))}</b> ${dir === 'divide' ? '(بالقسمة)' : '(بالضرب)'}
+          على المادة الأولى في الحالة (نسبة ${esc(plain(exampleRatio))}%): كل 1,000 مستورد بيقابلها ${esc(plain(consumedFor(1000, exampleRatio)))} مستهلك لكل 1,000 مصدر.
         </div>
       </div>
     </section>
@@ -274,14 +276,7 @@ export default function settlementCase({ param }) {
         certSheet(s.id, null);
       });
       root.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => certSheet(s.id, b.dataset.c)));
-      root.querySelectorAll('[data-dir]').forEach((b) => {
-        b.addEventListener('click', async () => {
-          const cur = store.state.settlements.find((x) => x.id === s.id);
-          cur.ratioDirection = b.dataset.dir;
-          await store.saveSettlement(cur);
-          toast('تم تغيير طريقة الحساب');
-        });
-      });
+
       root.querySelector('#editCase').addEventListener('click', async () => {
         const mod = await import('./settlements.js');
         mod.settlementSheet(s.id);

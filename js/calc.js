@@ -300,15 +300,16 @@ export function isActive(s) {
 }
 
 /* ============================================================
-   حساب تسوية السماح المؤقت
-   consumed = exported × ratio   (الوضع الافتراضي: المعامل ضرب)
-   أو        exported ÷ ratio   (الوضع المعاكس)
+   حساب تسوية السماح المؤقت (مؤكد من صاحب العمل)
+   المستهلك = الكمية المصدرة × (نسبة الاستخدام ÷ 100)
+   المتبقي  = المستورد − المستهلك
+   مثال: مستورد 10 طن، مصدر 10 طن، نسبة 90% => مستهلك 9 طن، متبقي 1 طن
    ============================================================ */
-export function consumedFor(certQty, ratio, direction) {
+export function consumedFor(certQty, ratioPercent) {
   const q = num(certQty);
-  const r = num(ratio);
+  const r = num(ratioPercent);
   if (!q || !r) return 0;
-  return direction === 'divide' ? q / r : q * r;
+  return (q * r) / 100;
 }
 
 export function materialSettlement(s, material) {
@@ -319,7 +320,7 @@ export function materialSettlement(s, material) {
   for (const c of Array.isArray(s.certificates) ? s.certificates : []) {
     if (c.materialId !== material.id) continue;
     exported += num(c.qty);
-    consumed += consumedFor(c.qty, material.ratio, s.ratioDirection);
+    consumed += consumedFor(c.qty, material.ratio);
     used += 1;
   }
   const remaining = imported - consumed;

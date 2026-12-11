@@ -449,3 +449,4 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .mat-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .mat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
 .mat-grid .num { font-size: 14px; }
+.example-box { margin-top: 8px; padding: 8px 10px; border: 1px dashed var(--line-2); border-radius: 8px; background: var(--surface-2); }
