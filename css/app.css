@@ -389,3 +389,5 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .inv-more { margin-top: 6px; background: none; border: 0; color: var(--brand); font-size: 12px; font-weight: 700; padding: 4px 0; }
 .inv-extra { margin-top: 2px; }
 .inv-line .inv-line-total { align-self: center; }
+.inv-type { display: flex; gap: 6px; margin: 6px 0; }
+.inv-type .chip { padding: 5px 10px; font-size: 12px; }
