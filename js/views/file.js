@@ -83,7 +83,7 @@ function outstandingList(f) {
 function invoiceSection(f) {
   if (!hasInvoiceLines(f)) {
     return `<section class="section">
-      <div class="section-head"><h2 class="section-title">أصناف الفاتورة</h2><a class="section-link" href="#/edit/${esc(f.id)}">إضافة</a></div>
+      <div class="section-head"><h2 class="section-title">الأصناف والمواد</h2><a class="section-link" href="#/edit/${esc(f.id)}">إضافة</a></div>
       <div class="card card-pad small muted">مفيش أصناف مسجلة. قيمة الفاتورة المدخلة: ${esc(money(f.invoiceValue || 0, f.currency || ''))}</div>
     </section>`;
   }
@@ -91,7 +91,7 @@ function invoiceSection(f) {
   const total = invoiceTotal(f);
   const rate = num(f.exchangeRate);
   return `<section class="section">
-    <div class="section-head"><h2 class="section-title">أصناف الفاتورة</h2><span class="tiny muted">${f.invoiceLines.length} صنف</span></div>
+    <div class="section-head"><h2 class="section-title">الأصناف والمواد</h2><span class="tiny muted">${f.invoiceLines.length} صنف</span></div>
     <div class="list-card">
       ${f.invoiceLines.map((l) => `
         <div class="inv-line">
