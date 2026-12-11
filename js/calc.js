@@ -96,6 +96,35 @@ export function hasInvoiceLines(s) {
   return Array.isArray(s.invoiceLines) && s.invoiceLines.length > 0;
 }
 
+/* المورد وبلد المنشأ لكل سطر — السطر يغلب بيانات الشحنة */
+export function lineSupplier(s, l) {
+  return (l && l.supplier) || s.supplier || '';
+}
+
+export function lineOrigin(s, l) {
+  return (l && l.origin) || s.originCountry || '';
+}
+
+export function distinctOrigins(s) {
+  const set = new Set();
+  for (const l of Array.isArray(s.invoiceLines) ? s.invoiceLines : []) {
+    const o = lineOrigin(s, l);
+    if (o) set.add(o);
+  }
+  if (!set.size && s.originCountry) set.add(s.originCountry);
+  return [...set];
+}
+
+export function distinctSuppliers(s) {
+  const set = new Set();
+  for (const l of Array.isArray(s.invoiceLines) ? s.invoiceLines : []) {
+    const v = lineSupplier(s, l);
+    if (v) set.add(v);
+  }
+  if (!set.size && s.supplier) set.add(s.supplier);
+  return [...set];
+}
+
 export function invoiceWeight(s) {
   const lines = Array.isArray(s.invoiceLines) ? s.invoiceLines : [];
   return lines.reduce((sum, l) => sum + num(l.weight), 0);

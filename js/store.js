@@ -82,6 +82,7 @@ function normalizeLine(l) {
     machine: l.machine || '',
     brand: l.brand || '',
     partNo: l.partNo || '',
+    supplier: l.supplier || '',
   };
 }
 
@@ -110,6 +111,10 @@ function normalize(raw) {
   s.followups = Array.isArray(raw && raw.followups) ? raw.followups.map(normalizeFollowup) : [];
   /* ترقية: العميل القديم كان المستورد — نحفظ الاسم في حقل المستورد */
   if (raw && raw.client && !s.importerName) s.importerName = raw.client;
+  if (raw && raw.shippingLine && !s.lineName) s.lineName = raw.shippingLine;
+  if (raw && raw.shippingAgent && !s.fwdName) s.fwdName = raw.shippingAgent;
+  delete s.shippingLine;
+  delete s.shippingAgent;
   delete s.client;
   delete s.brokerName;
   s.customCosts = Array.isArray(raw && raw.customCosts)
@@ -244,6 +249,12 @@ export async function seedDemo() {
     blType: 'بوليصة بحرية B/L',
     mode: 'حاوية كاملة FCL',
     vessel: 'MAERSK SEALAND',
+    lineName: 'Maersk Egypt',
+    lineContact: 'أ. طارق منصور',
+    linePhone: '0223456789',
+    fwdName: 'Nile Freight Forwarding',
+    fwdContact: 'أ. داليا حسن',
+    fwdPhone: '01009876543',
     containerNo: 'MSKU1234567',
     containerSize: '40 قدم',
     packageType: 'براميل',
@@ -261,7 +272,7 @@ export async function seedDemo() {
   a.costs = costs({ duty: 61250, tableTax: 4800, vat: 42875, devFee: 6125, customsServices: 1200, inspectionFee: 750, groundRent: 3400, portFees: 4300, handling: 2800, transport: 6500, clearanceFee: 9500, bankFees: 1500 });
   a.invoiceLines = [
     { id: 'l1', desc: 'حبيبات PVC', material: 'PVC', form: 'حبيبات', spec: 'درجة أنابيب K67', qty: 20000, uom: 'كيلو', unit: 0.95, currency: 'USD', hs: '3904.10.00', origin: 'الصين', weight: 20000, packages: 800, packType: 'شكارة 25 كجم' },
-    { id: 'l2', desc: 'مواسير PPR', material: 'PPR', form: 'مواسير', size: '25', pn: 'PN20', qty: 1200, uom: 'متر', unit: 1.4, currency: 'USD', hs: '3917.22.00', origin: 'تركيا', weight: 2100, packages: 40, packType: 'لفّة' },
+    { id: 'l2', desc: 'مواسير PPR', material: 'PPR', form: 'مواسير', size: '25', pn: 'PN20', qty: 1200, uom: 'متر', unit: 1.4, currency: 'USD', hs: '3917.22.00', origin: 'تركيا', supplier: 'Petkim Pipes AŞ', weight: 2100, packages: 40, packType: 'لفّة' },
     { id: 'l3', desc: 'وصلات CPVC', material: 'CPVC', form: 'وصلات', size: '32', pn: 'PN16', qty: 3000, uom: 'قطعة', unit: 0.55, currency: 'USD', hs: '3917.40.00', origin: 'الهند', weight: 450, packages: 30, packType: 'كرتونة' },
     { id: 'l6', type: 'spare', desc: 'سكرو طارد 65 مم', machine: 'سحب مواسير', brand: 'Battenfeld 65-30', partNo: 'BAT-SCR-65', qty: 2, uom: 'قطعة', unit: 3800, currency: 'USD', hs: '8477.90.00', origin: 'النمسا', weight: 120, packages: 2 },
   ];
@@ -300,6 +311,12 @@ export async function seedDemo() {
     containerSize: '40 قدم HQ',
     goodsDesc: 'مادة خام صناعية',
     hsCode: '1511.10.00',
+    lineName: 'CMA CGM Egypt',
+    lineContact: 'أ. عمرو زكي',
+    linePhone: '0227778899',
+    fwdName: 'Delta Cargo Services',
+    fwdContact: 'أ. سامح رشاد',
+    fwdPhone: '01223334445',
     currency: 'USD',
     exchangeRate: 48.5,
     freight: 3400,

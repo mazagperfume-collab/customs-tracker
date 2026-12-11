@@ -3,7 +3,7 @@
    ============================================================ */
 
 import * as store from '../store.js';
-import { issues, freeDaysInfo, stageInfo, missingDocs, statusLabel, isActive, costsTotal, releaseLabel, overdueFollowups, openFollowups } from '../calc.js';
+import { issues, freeDaysInfo, stageInfo, missingDocs, statusLabel, isActive, costsTotal, releaseLabel, overdueFollowups, openFollowups, distinctOrigins } from '../calc.js';
 import { esc, money, daysPhrase, docsPhrase } from '../util.js';
 import { APP } from '../schema.js';
 import { canPrompt, isStandalone, promptInstall, isIOS } from '../install.js';
@@ -125,6 +125,7 @@ export function fileRow(f) {
     <div class="file-client">${esc(f.supplier || 'بدون مورد')}${f.officeName ? ' · ' + esc(f.officeName) : ''}</div>
     <div class="file-meta">
       ${releaseLabel(f) ? `<span class="badge">${esc(releaseLabel(f))}</span>` : ''}
+      ${distinctOrigins(f).length ? `<span class="badge">${esc(distinctOrigins(f).join(' · '))}</span>` : ''}
       ${daysBadge}
       ${miss ? `<span class="badge warn">${miss} ${docsPhrase(miss)}</span>` : `<span class="badge ok">المستندات كاملة</span>`}
       ${st.stuck ? `<span class="badge danger">متوقف ${daysPhrase(st.sinceCurrent)}</span>` : ''}

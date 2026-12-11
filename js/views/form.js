@@ -35,7 +35,7 @@ function fieldHtml(f, value, data) {
   const extra = f.type === 'number' ? ' inputmode="decimal" step="any"' : '';
   return `<div class="field"${hidden}${attrs}>
     <label class="field-label" for="${id}">${esc(f.label)}${f.unit ? ` <span class="unit">(${esc(f.unit)})</span>` : ''}${f.req ? ' <span class="req">*</span>' : ''}</label>
-    <input class="input" type="${inputType}" id="${id}" name="${f.key}" value="${esc(v)}" placeholder="${esc(f.ph || '')}"${extra}>
+    <input class="input" type="${inputType}" id="${id}" name="${f.key}" value="${esc(v)}" placeholder="${esc(f.ph || '')}"${extra}${f.list ? ` list="${f.list}"` : ''}>
     ${f.hint ? `<div class="tiny muted" style="margin-top:3px">${esc(f.hint)}</div>` : ''}
   </div>`;
 }
@@ -81,10 +81,32 @@ function invoiceRow(l) {
         <input class="input inv-code" type="text" placeholder="كود الصنف" value="${esc(l.code || '')}">
         <input class="input inv-hs" type="text" placeholder="HS" value="${esc(l.hs || '')}">
         <input class="input inv-origin" type="text" placeholder="بلد المنشأ" value="${esc(l.origin || '')}">
+        <input class="input inv-supplier" type="text" placeholder="المورد (لو مختلف)" value="${esc(l.supplier || '')}">
       </div>
     </div>
     <div class="inv-foot"><span class="inv-line-total num">0</span><span class="tiny muted inv-line-meta"></span></div>
   </div>`;
+}
+
+/* دليل الأطراف: أسماء محفوظة من الملفات السابقة */
+export function partyDirectory(kind) {
+  const map = new Map();
+  const nk = kind === 'line' ? 'lineName' : 'fwdName';
+  const ck = kind === 'line' ? 'lineContact' : 'fwdContact';
+  const pk = kind === 'line' ? 'linePhone' : 'fwdPhone';
+  for (const f of store.state.files) {
+    const name = f[nk];
+    if (!name) continue;
+    if (!map.has(name)) map.set(name, { contact: f[ck] || '', phone: f[pk] || '' });
+  }
+  return map;
+}
+
+function partyLists() {
+  const line = partyDirectory('line');
+  const fwd = partyDirectory('fwd');
+  return `<datalist id="lineList">${[...line.keys()].map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+  <datalist id="fwdList">${[...fwd.keys()].map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
 }
 
 function datalists() {
@@ -192,6 +214,7 @@ export default function formView({ param, name }) {
           <label class="field-label" for="f_holdReason">سبب التوقف</label>
           <input class="input" type="text" id="f_holdReason" value="${esc(data.holdReason || '')}" placeholder="مثال: في انتظار موافقة الجهة الرقابية">
         </div>` : ''}
+      ${g.key === 'parties' ? partyLists() : ''}
       ${(g.fields || []).map((fld) => fieldHtml(fld, data[fld.key], data)).join('')}
     </div>`;
   }).join('');
@@ -215,6 +238,28 @@ export default function formView({ param, name }) {
       const onHold = root.querySelector('#f_onHold');
       const holdWrap = root.querySelector('#holdWrap');
       onHold.addEventListener('change', () => { holdWrap.hidden = !onHold.checked; });
+
+      /* تعبئة بيانات الطرف من الدليل */
+      const fillParty = (kind) => {
+        const dir = partyDirectory(kind);
+        const nk = kind === 'line' ? 'lineName' : 'fwdName';
+        const ck = kind === 'line' ? 'lineContact' : 'fwdContact';
+        const pk = kind === 'line' ? 'linePhone' : 'fwdPhone';
+        const nameEl = form.querySelector(`[name="${nk}"]`);
+        const cEl = form.querySelector(`[name="${ck}"]`);
+        const pEl = form.querySelector(`[name="${pk}"]`);
+        if (!nameEl || !cEl || !pEl) return;
+        const apply = () => {
+          const hit = dir.get(nameEl.value.trim());
+          if (!hit) return;
+          if (!cEl.value) cEl.value = hit.contact;
+          if (!pEl.value) pEl.value = hit.phone;
+        };
+        nameEl.addEventListener('change', apply);
+        nameEl.addEventListener('blur', apply);
+      };
+      fillParty('line');
+      fillParty('fwd');
 
       /* حقول شرطية */
       root.querySelectorAll('[data-showif]').forEach((el) => {
@@ -262,7 +307,7 @@ export default function formView({ param, name }) {
       invRows.querySelectorAll('.inv-row').forEach(bindInvRow);
       root.querySelector('#addInvLine').addEventListener('click', () => {
         const wrap = document.createElement('div');
-        wrap.innerHTML = invoiceRow({ id: uid(), type: 'material', desc: '', material: '', form: '', qty: '', uom: '', unit: '', currency: data.currency || '', hs: '', origin: '', size: '', pn: '', spec: '', code: '', weight: '', packages: '', packType: '', machine: '', brand: '', partNo: '' });
+        wrap.innerHTML = invoiceRow({ id: uid(), type: 'material', desc: '', material: '', form: '', qty: '', uom: '', unit: '', currency: data.currency || '', hs: '', origin: '', supplier: '', size: '', pn: '', spec: '', code: '', weight: '', packages: '', packType: '', machine: '', brand: '', partNo: '' });
         const row = wrap.firstElementChild;
         invRows.appendChild(row);
         bindInvRow(row);
@@ -372,6 +417,7 @@ export default function formView({ param, name }) {
           hs: row.querySelector('.inv-hs').value.trim(),
           uom: row.querySelector('.inv-uom').value.trim(),
           origin: row.querySelector('.inv-origin').value.trim(),
+          supplier: row.querySelector('.inv-supplier').value.trim(),
         })).filter((l) => l.desc || l.material || l.form || l.qty || l.unit);
 
         const costs = {};

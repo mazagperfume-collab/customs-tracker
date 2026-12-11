@@ -7,7 +7,7 @@ import { APP, STAGES, DOCS, GROUPS, COST_GROUPS, fieldByKey, CURRENCIES, FOLLOWU
 import {
   freeDaysInfo, stageInfo, missingDocs, docsDone, groupTotals, costsTotal, finesTotal, feesTotal,
   cifValue, statusLabel, acidInfo, invoiceTotal, lineTotal, hasInvoiceLines, releaseLabel, costRows, invoiceWeight, invoicePackages,
-  openFollowups, overdueFollowups,
+  openFollowups, overdueFollowups, lineSupplier, lineOrigin,
 } from '../calc.js';
 import { esc, money, plain, fmtDate, todayISO, openSheet, toast, confirmSheet, dayUnitLeft, dayUnitLate, daysPhrase, num, uid } from '../util.js';
 
@@ -100,7 +100,7 @@ function invoiceSection(f) {
             <div class="tiny muted">${(l.type === 'spare'
               ? [l.machine, l.brand, l.partNo ? 'قطعة ' + l.partNo : '']
               : [l.material, l.form, l.size ? l.size + ' mm' : '', l.pn, l.spec]).filter(Boolean).map((x) => esc(x)).join(' · ')}</div>
-            <div class="tiny muted">${esc(plain(l.qty))} ${esc(l.uom || '')} × ${esc(plain(l.unit))}${l.currency ? ' ' + esc(l.currency) : ''}${num(l.weight) ? ' · ' + esc(plain(l.weight)) + ' كجم' : ''}${num(l.packages) ? ' · ' + esc(plain(l.packages)) + ' ' + esc(l.packType || 'طرد') : ''}${l.hs ? ' · HS ' + esc(l.hs) : ''}${l.origin ? ' · ' + esc(l.origin) : ''}</div>
+            <div class="tiny muted">${esc(plain(l.qty))} ${esc(l.uom || '')} × ${esc(plain(l.unit))}${l.currency ? ' ' + esc(l.currency) : ''}${num(l.weight) ? ' · ' + esc(plain(l.weight)) + ' كجم' : ''}${num(l.packages) ? ' · ' + esc(plain(l.packages)) + ' ' + esc(l.packType || 'طرد') : ''}${l.hs ? ' · HS ' + esc(l.hs) : ''}${lineOrigin(f, l) ? ' · ' + esc(lineOrigin(f, l)) : ''}${l.supplier ? ' · ' + esc(l.supplier) : ''}</div>
           </div>
           <div class="inv-line-total num">${esc(plain(lineTotal(l)))}</div>
         </div>`).join('')}
@@ -154,7 +154,10 @@ function dataSections(f) {
       if (v === '' || v === null || v === undefined) continue;
       const isMoney = fld.type === 'number' && ['invoiceValue', 'freight'].includes(fld.key);
       const text = isMoney ? money(v, f.currency || '') : fmtVal(fld, v);
-      rows.push(`<div class="kv-row"><div class="kv-k">${esc(fld.label)}</div><div class="kv-v ${isMoney || fld.type === 'number' ? 'mono' : ''}">${esc(text)}</div></div>`);
+      const body = fld.phone
+        ? `<a class="kv-v mono" href="tel:${esc(v)}" style="color:var(--brand);text-decoration:none">${esc(text)}</a>`
+        : `<div class="kv-v ${isMoney || fld.type === 'number' ? 'mono' : ''}">${esc(text)}</div>`;
+      rows.push(`<div class="kv-row"><div class="kv-k">${esc(fld.label)}</div>${body}</div>`);
     }
     if (g.key === 'file') {
       const ai = acidInfo(f);

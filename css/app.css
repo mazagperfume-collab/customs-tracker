@@ -77,7 +77,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 
 .tabbar {
   position: fixed; inset-inline: 0; bottom: 0; z-index: 30;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   height: calc(var(--tab-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: rgba(255, 255, 255, 0.97);
@@ -391,3 +391,38 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .inv-line .inv-line-total { align-self: center; }
 .inv-type { display: flex; gap: 6px; margin: 6px 0; }
 .inv-type .chip { padding: 5px 10px; font-size: 12px; }
+
+/* ---------- التقارير ---------- */
+.filters { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; box-shadow: var(--shadow); }
+.filters .field { margin-bottom: 8px; }
+.filter-row { display: flex; gap: 8px; }
+.filter-row .field { flex: 1; }
+.seg { display: flex; gap: 4px; }
+.seg .chip { padding: 5px 9px; font-size: 11.5px; }
+.rep-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.rep-sum { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.rep-sum .num { font-size: 14px; margin-top: 2px; }
+.rep-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: start; padding: 11px 12px; border: 0; border-bottom: 1px solid var(--line); background: transparent; }
+.rep-office:last-child .rep-row { border-bottom: 0; }
+.rep-name { flex: 1; font-weight: 700; font-size: 13.5px; }
+.rep-count { font-size: 11.5px; color: var(--ink-3); }
+.rep-total { font-weight: 800; font-variant-numeric: tabular-nums; }
+.rep-detail { background: var(--surface-2); padding: 8px 12px 10px; border-bottom: 1px solid var(--line); }
+.rep-kv { display: flex; justify-content: space-between; font-size: 12.5px; padding: 3px 0; color: var(--ink-2); }
+.rep-kv.fines { color: var(--danger); }
+.rep-kv.total { border-top: 1px solid var(--line-2); margin-top: 4px; padding-top: 6px; font-weight: 800; color: var(--ink); }
+.rep-files { margin-top: 8px; border-top: 1px dashed var(--line-2); padding-top: 6px; }
+.rep-file { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; text-decoration: none; color: inherit; font-size: 12.5px; }
+.rep-file .num { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.rep-grand { display: flex; justify-content: space-between; padding: 12px; margin-top: 8px; background: var(--brand); color: #fff; border-radius: var(--radius); font-weight: 800; }
+.print-only { display: none; }
+@media print {
+  .appbar, .tabbar, .noprint, .toast-root, .sheet-root { display: none !important; }
+  body { background: #fff; }
+  .view { padding-bottom: 0; }
+  .print-only { display: block; margin-bottom: 12px; }
+  .print-head h1 { font-size: 18px; margin: 0 0 4px; }
+  .list-card, .card, .filters, .rep-summary { box-shadow: none; }
+  .rep-detail { display: block !important; }
+  .wrap { padding: 0; }
+}
