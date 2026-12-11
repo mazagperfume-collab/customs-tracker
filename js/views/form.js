@@ -137,12 +137,22 @@ function invoiceBlock(data) {
 }
 
 /* ---------- التكاليف ---------- */
-function costRowHtml(line, entry) {
+function costRowHtml(line, entry, carrier) {
   const amount = entry && typeof entry === 'object' ? entry.amount : entry;
   const label = entry && typeof entry === 'object' && entry.label ? entry.label : '';
-  return `<div class="cost-edit" data-cost="${esc(line.key)}">
+  const party = entry && typeof entry === 'object' ? entry.party || '' : '';
+  const partyName = entry && typeof entry === 'object' ? entry.partyName || '' : '';
+  return `<div class="cost-edit ${carrier ? 'carrier' : ''}" data-cost="${esc(line.key)}">
     <input class="input cost-label" type="text" value="${esc(label)}" placeholder="${esc(line.label)}">
     <input class="input cost-amount num" type="number" inputmode="decimal" step="any" placeholder="0" value="${amount ? esc(amount) : ''}">
+    ${carrier ? `<div class="cost-party">
+      <select class="select cost-party-kind">
+        <option value="">الطرف</option>
+        <option value="line" ${party === 'line' ? 'selected' : ''}>الخط الملاحي</option>
+        <option value="fwd" ${party === 'fwd' ? 'selected' : ''}>وكيل الشحن</option>
+      </select>
+      <input class="input cost-party-name" type="text" list="partyList" placeholder="اسم الطرف" value="${esc(partyName)}">
+    </div>` : ''}
   </div>`;
 }
 
@@ -159,11 +169,12 @@ function costsBlock(data) {
   const groups = COST_GROUPS.map((g) => `
     <div class="cost-block" data-group="${g.key}">
       <div class="cost-block-head"><span>${esc(g.label)}</span><span class="num cost-group-total">0</span></div>
-      ${g.lines.map((l) => costRowHtml(l, data.costs ? data.costs[l.key] : null)).join('')}
+      ${g.lines.map((l) => costRowHtml(l, data.costs ? data.costs[l.key] : null, g.carrier)).join('')}
     </div>`).join('');
   return `<div class="fgroup">
     <div class="fgroup-title">التكاليف <span class="tiny muted">— كل بند له اسم ومبلغ</span></div>
     ${groups}
+    <datalist id="partyList">${[...partyDirectory('line').keys(), ...partyDirectory('fwd').keys()].map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
     <div class="cost-block">
       <div class="cost-block-head"><span>بنود إضافية</span><span class="num cost-group-total" data-custom-total>0</span></div>
       <div id="customCosts">${(data.customCosts || []).map(customCostRow).join('')}</div>
@@ -423,9 +434,13 @@ export default function formView({ param, name }) {
         const costs = {};
         root.querySelectorAll('.cost-edit[data-cost]').forEach((row) => {
           const key = row.dataset.cost;
+          const kindEl = row.querySelector('.cost-party-kind');
+          const nameEl = row.querySelector('.cost-party-name');
           costs[key] = {
             amount: num(row.querySelector('.cost-amount').value),
             label: row.querySelector('.cost-label').value.trim(),
+            party: kindEl ? kindEl.value : '',
+            partyName: nameEl ? nameEl.value.trim() : '',
           };
         });
         out.costs = costs;

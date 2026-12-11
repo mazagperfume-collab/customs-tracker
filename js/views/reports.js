@@ -4,7 +4,7 @@
 
 import * as store from '../store.js';
 import { APP, PORTS, RELEASE_TYPES } from '../schema.js';
-import { groupTotals, statusLabel, stageInfo, distinctSuppliers, distinctOrigins, releaseLabel, isActive } from '../calc.js';
+import { groupTotals, statusLabel, stageInfo, distinctSuppliers, distinctOrigins, releaseLabel, isActive, carrierByParty, carrierTotal } from '../calc.js';
 import { esc, money, plain, fmtDate, todayISO, toast } from '../util.js';
 
 const F = { from: '', to: '', office: '', supplier: '', text: '', port: '', release: '', status: '', sort: 'total', line: '', fwd: '', groupBy: 'office', showFilters: false };
@@ -38,18 +38,39 @@ function matches(f) {
   return true;
 }
 
+/* تجميع حسب الخط أو الوكيل: الإجمالي هو رسوم ذلك الطرف فقط */
+function aggregateParty(files, kind) {
+  const map = new Map();
+  for (const f of files) {
+    const parts = carrierByParty(f);
+    const own = kind === 'line' ? f.lineName : f.fwdName;
+    if (own && parts[own] === undefined) parts[own] = 0;
+    for (const [name, amt] of Object.entries(parts)) {
+      const row = map.get(name) || { office: name, count: 0, gov: 0, port: 0, officeFee: 0, carrier: 0, fines: 0, total: 0, files: [] };
+      row.count += 1;
+      row.carrier += amt;
+      row.total += amt;
+      row.files.push(f);
+      map.set(name, row);
+    }
+  }
+  return [...map.values()];
+}
+
 function aggregate(files, keyField) {
+  if (keyField === 'lineName' || keyField === 'fwdName') return aggregateParty(files, keyField === 'lineName' ? 'line' : 'fwd');
   const map = new Map();
   for (const f of files) {
     const key = f[keyField] || (keyField === 'officeName' ? 'بدون مكتب' : 'غير محدد');
     const t = groupTotals(f);
-    const row = map.get(key) || { office: key, count: 0, gov: 0, port: 0, officeFee: 0, fines: 0, total: 0, files: [] };
+    const row = map.get(key) || { office: key, count: 0, gov: 0, port: 0, officeFee: 0, carrier: 0, fines: 0, total: 0, files: [] };
     row.count += 1;
     row.gov += t.gov || 0;
     row.port += t.port || 0;
     row.officeFee += t.office || 0;
+    row.carrier += t.carrier || 0;
     row.fines += t.fines || 0;
-    row.total += (t.gov || 0) + (t.port || 0) + (t.office || 0) + (t.fines || 0);
+    row.total += (t.gov || 0) + (t.port || 0) + (t.office || 0) + (t.carrier || 0) + (t.fines || 0);
     row.files.push(f);
     map.set(key, row);
   }
@@ -74,7 +95,7 @@ function csvCell(v) {
 }
 
 function buildCsv(files, offices) {
-  const head = ['المكتب', 'الخط الملاحي', 'وكيل الشحن', 'رقم الملف', 'تاريخ الوصول', 'الموردون', 'بلد المنشأ', 'الميناء', 'نوع الإفراج', 'الحالة', 'الرسوم الحكومية', 'الميناء والمناولة', 'أتعاب المكتب', 'الغرامات', 'الإجمالي'];
+  const head = ['المكتب', 'الخط الملاحي', 'وكيل الشحن', 'رقم الملف', 'تاريخ الوصول', 'الموردون', 'بلد المنشأ', 'الميناء', 'نوع الإفراج', 'الحالة', 'الرسوم الحكومية', 'الميناء والمناولة', 'أتعاب المكتب', 'الخط والوكيل', 'الغرامات', 'الإجمالي'];
   const rows = [head];
   for (const f of files) {
     const t = groupTotals(f);
@@ -92,12 +113,13 @@ function buildCsv(files, offices) {
       t.gov || 0,
       t.port || 0,
       t.office || 0,
+      t.carrier || 0,
       t.fines || 0,
-      (t.gov || 0) + (t.port || 0) + (t.office || 0) + (t.fines || 0),
+      (t.gov || 0) + (t.port || 0) + (t.office || 0) + (t.carrier || 0) + (t.fines || 0),
     ]);
   }
   for (const o of offices) {
-    rows.push(['إجمالي ' + o.office, '', '', '', '', '', '', '', '', '', o.gov, o.port, o.officeFee, o.fines, o.total]);
+    rows.push(['إجمالي ' + o.office, '', '', '', '', '', '', '', '', '', o.gov, o.port, o.officeFee, o.carrier || 0, o.fines, o.total]);
   }
   return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
 }
@@ -118,8 +140,8 @@ export default function reports() {
 
   const grand = offices.reduce((a, o) => ({
     count: a.count + o.count, gov: a.gov + o.gov, port: a.port + o.port,
-    officeFee: a.officeFee + o.officeFee, fines: a.fines + o.fines, total: a.total + o.total,
-  }), { count: 0, gov: 0, port: 0, officeFee: 0, fines: 0, total: 0 });
+    officeFee: a.officeFee + o.officeFee, carrier: a.carrier + o.carrier, fines: a.fines + o.fines, total: a.total + o.total,
+  }), { count: 0, gov: 0, port: 0, officeFee: 0, carrier: 0, fines: 0, total: 0 });
 
   const officeRows = offices.map((o) => {
     const open = openOffices.has(o.office);
@@ -133,13 +155,14 @@ export default function reports() {
         <div class="rep-kv"><span>الرسوم والضرائب الحكومية</span><span class="num">${esc(plain(o.gov))}</span></div>
         <div class="rep-kv"><span>الميناء والمناولة</span><span class="num">${esc(plain(o.port))}</span></div>
         <div class="rep-kv"><span>أتعاب المكتب والمصاريف الأخرى</span><span class="num">${esc(plain(o.officeFee))}</span></div>
+        <div class="rep-kv"><span>الخط الملاحي ووكيل الشحن</span><span class="num">${esc(plain(o.carrier || 0))}</span></div>
         <div class="rep-kv fines"><span>الغرامات والجزاءات</span><span class="num">${esc(plain(o.fines))}</span></div>
         <div class="rep-kv total"><span>الإجمالي</span><span class="num">${esc(plain(o.total))}</span></div>
         <div class="rep-files">
           ${o.files.map((f) => `<a class="rep-file" href="#/file/${esc(f.id)}">
             <span>${esc(f.fileNo || 'بدون رقم')}</span>
             <span class="tiny muted">${esc(distinctSuppliers(f).join(' · ') || '')}${f.port ? ' · ' + esc(f.port) : ''}</span>
-            <span class="num">${esc(plain((groupTotals(f).gov || 0) + (groupTotals(f).port || 0) + (groupTotals(f).office || 0) + (groupTotals(f).fines || 0)))}</span>
+            <span class="num">${esc(plain((groupTotals(f).gov || 0) + (groupTotals(f).port || 0) + (groupTotals(f).office || 0) + (groupTotals(f).carrier || 0) + (groupTotals(f).fines || 0)))}</span>
           </a>`).join('')}
         </div>
       </div>` : ''}
@@ -207,9 +230,10 @@ export default function reports() {
         <div class="rep-sum"><div class="stat-label">حكومي</div><div class="num">${esc(plain(grand.gov))}</div></div>
         <div class="rep-sum"><div class="stat-label">ميناء ومناولة</div><div class="num">${esc(plain(grand.port))}</div></div>
         <div class="rep-sum"><div class="stat-label">مكتب وأخرى</div><div class="num">${esc(plain(grand.officeFee))}</div></div>
+        <div class="rep-sum"><div class="stat-label">الخط والوكيل</div><div class="num">${esc(plain(grand.carrier))}</div></div>
         <div class="rep-sum"><div class="stat-label">غرامات</div><div class="num" style="color:#b3261e">${esc(plain(grand.fines))}</div></div>
       </div>
-      <div class="footnote">كل الأرقام بالجنيه، ومصدرها نفس بنود التكاليف المسجلة في كل ملف (الرسوم الحكومية + الميناء والمناولة + المكتب وأخرى + الغرامات). مفيش احتساب مزدوج.</div>
+      <div class="footnote">كل الأرقام بالجنيه من بنود التكاليف المسجلة في كل ملف: حكومي + ميناء ومناولة + مكتب وأخرى + الخط الملاحي ووكيل الشحن + غرامات. كل بند في مجموعة واحدة فقط، فمفيش احتساب مزدوج.</div>
     </section>
 
     <section class="section">

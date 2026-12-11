@@ -7,7 +7,7 @@ import { APP, STAGES, DOCS, GROUPS, COST_GROUPS, fieldByKey, CURRENCIES, FOLLOWU
 import {
   freeDaysInfo, stageInfo, missingDocs, docsDone, groupTotals, costsTotal, finesTotal, feesTotal,
   cifValue, statusLabel, acidInfo, invoiceTotal, lineTotal, hasInvoiceLines, releaseLabel, costRows, invoiceWeight, invoicePackages,
-  openFollowups, overdueFollowups, lineSupplier, lineOrigin,
+  openFollowups, overdueFollowups, lineSupplier, lineOrigin, carrierPartyName,
 } from '../calc.js';
 import { esc, money, plain, fmtDate, todayISO, openSheet, toast, confirmSheet, dayUnitLeft, dayUnitLate, daysPhrase, num, uid } from '../util.js';
 
@@ -120,7 +120,10 @@ function costsSection(f) {
     return `<div class="cost-block-view ${isFines ? 'fines' : ''}">
       <div class="cost-block-head"><span>${esc(g.label)}</span><span class="num">${esc(plain(totals[g.key] || 0))}</span></div>
       ${lines.length
-        ? lines.map((r) => `<div class="cost-row"><span class="k">${esc(r.label)}</span><span class="v">${esc(plain(r.amount))}</span></div>`).join('')
+        ? lines.map((r) => {
+            const pn = carrierPartyName(f, r);
+            return `<div class="cost-row"><span class="k">${esc(r.label)}${pn ? ` <span class="tiny muted">· ${esc(pn)}</span>` : ''}</span><span class="v">${esc(plain(r.amount))}</span></div>`;
+          }).join('')
         : `<div class="cost-row empty"><span class="k">لا يوجد بنود مسجلة</span><span class="v">0</span></div>`}
     </div>`;
   }).join('');
@@ -129,7 +132,7 @@ function costsSection(f) {
     <div class="section-head"><h2 class="section-title">التكاليف</h2><a class="section-link" href="#/edit/${esc(f.id)}">تعديل</a></div>
     <div class="list-card">
       ${blocks}
-      <div class="total-row sub"><span>الرسوم والمصروفات</span><span class="num">${esc(money(feesTotal(f), APP.currency))}</span></div>
+      <div class="total-row sub"><span>الرسوم والمصروفات (حكومي + ميناء + مكتب)</span><span class="num">${esc(money(feesTotal(f), APP.currency))}</span></div>
       <div class="total-row sub fines-row"><span>الغرامات والجزاءات</span><span class="num">${esc(money(finesTotal(f), APP.currency))}</span></div>
       <div class="cost-total"><span>الإجمالي</span><span class="v">${esc(money(costsTotal(f), APP.currency))}</span></div>
     </div>

@@ -32,7 +32,7 @@ function normalizeCosts(raw) {
     for (const k of Object.keys(costs)) {
       if (rawCosts[k] === undefined || rawCosts[k] === null) continue;
       const v = rawCosts[k];
-      if (typeof v === 'object') costs[k] = { amount: num(v.amount), label: v.label || '' };
+      if (typeof v === 'object') costs[k] = { amount: num(v.amount), label: v.label || '', party: v.party || '', partyName: v.partyName || '' };
       else costs[k] = { amount: num(v), label: '' };
     }
   }
@@ -118,7 +118,7 @@ function normalize(raw) {
   delete s.client;
   delete s.brokerName;
   s.customCosts = Array.isArray(raw && raw.customCosts)
-    ? raw.customCosts.map((c) => ({ id: c.id || uid(), label: c.label || '', amount: num(c.amount), group: c.group || 'office' }))
+    ? raw.customCosts.map((c) => ({ id: c.id || uid(), label: c.label || '', amount: num(c.amount), group: c.group || 'office', party: c.party || '', partyName: c.partyName || '' }))
     : [];
   s.outstanding = Array.isArray(raw && raw.outstanding)
     ? raw.outstanding.map((o) => ({ id: o.id || uid(), text: o.text || '', done: !!o.done }))
@@ -276,6 +276,9 @@ export async function seedDemo() {
     { id: 'l3', desc: 'وصلات CPVC', material: 'CPVC', form: 'وصلات', size: '32', pn: 'PN16', qty: 3000, uom: 'قطعة', unit: 0.55, currency: 'USD', hs: '3917.40.00', origin: 'الهند', weight: 450, packages: 30, packType: 'كرتونة' },
     { id: 'l6', type: 'spare', desc: 'سكرو طارد 65 مم', machine: 'سحب مواسير', brand: 'Battenfeld 65-30', partNo: 'BAT-SCR-65', qty: 2, uom: 'قطعة', unit: 3800, currency: 'USD', hs: '8477.90.00', origin: 'النمسا', weight: 120, packages: 2 },
   ];
+  a.costs.freightCharges = { amount: 1800, label: '', party: 'line', partyName: 'Maersk Egypt' };
+  a.costs.thc = { amount: 2200, label: '', party: 'line', partyName: 'Maersk Egypt' };
+  a.costs.detention = { amount: 900, label: '', party: 'fwd', partyName: 'Nile Freight Forwarding' };
   a.stages.docs = back(12);
   a.stages.acid = back(10);
   a.stages.manifest = back(6);
@@ -323,6 +326,7 @@ export async function seedDemo() {
     dutyPayer: 'على الشركة',
   });
   b.costs = costs({ clearanceFee: 12000 });
+  b.costs.freightCharges = { amount: 3400, label: '', party: 'line', partyName: 'CMA CGM Egypt' };
   b.invoiceLines = [{ id: 'l4', desc: 'حبيبات PE', material: 'PE', form: 'حبيبات', spec: 'HDPE درجة حقن', qty: 24000, uom: 'كيلو', unit: 1.05, currency: 'USD', hs: '3901.20.00', origin: 'السعودية', weight: 24000, packages: 960, packType: 'شكارة 25 كجم' }];
   b.stages.docs = back(8);
   b.stages.acid = back(7);

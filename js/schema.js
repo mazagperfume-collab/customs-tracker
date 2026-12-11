@@ -139,6 +139,19 @@ export const COST_GROUPS = [
     ],
   },
   {
+    key: 'carrier',
+    label: 'الخط الملاحي ووكيل الشحن',
+    carrier: true,
+    lines: [
+      { key: 'freightCharges', label: 'أجرة الشحن' },
+      { key: 'blIssue', label: 'رسوم إصدار بوليصة الشحن' },
+      { key: 'thc', label: 'رسوم المناولة في الميناء THC' },
+      { key: 'detention', label: 'رسوم التأخير أو الديتنشن' },
+      { key: 'lineGroundRent', label: 'رسوم أرضيات الخط الملاحي' },
+      { key: 'amendFee', label: 'رسوم التعديل أو إعادة الإصدار' },
+    ],
+  },
+  {
     key: 'fines',
     label: 'الغرامات والجزاءات',
     fines: true,
@@ -251,7 +264,7 @@ export function fieldByKey(key) {
 
 export function emptyCosts() {
   const out = {};
-  for (const l of COST_LINES) out[l.key] = { amount: 0, label: '' };
+  for (const l of COST_LINES) out[l.key] = { amount: 0, label: '', party: '', partyName: '' };
   return out;
 }
 

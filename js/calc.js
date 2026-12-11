@@ -158,17 +158,46 @@ export function costLabel(s, key) {
 }
 
 /* كل بنود التكاليف بما فيها البنود الحرة */
+function entryOf(s, key) {
+  const e = s.costs ? s.costs[key] : null;
+  if (!e || typeof e !== 'object') return { amount: 0, label: '', party: '', partyName: '' };
+  return { amount: num(e.amount), label: e.label || '', party: e.party || '', partyName: e.partyName || '' };
+}
+
 export function costRows(s) {
   const rows = [];
   for (const g of COST_GROUPS) {
     for (const l of g.lines) {
-      rows.push({ key: l.key, label: costLabel(s, l.key), amount: costAmount(s, l.key), group: g.key, custom: false });
+      const e = entryOf(s, l.key);
+      rows.push({ key: l.key, label: e.label || l.label, amount: e.amount, group: g.key, custom: false, party: e.party, partyName: e.partyName });
     }
   }
   for (const c of Array.isArray(s.customCosts) ? s.customCosts : []) {
-    rows.push({ key: c.id, label: c.label || 'بند إضافي', amount: num(c.amount), group: c.group || 'office', custom: true });
+    rows.push({ key: c.id, label: c.label || 'بند إضافي', amount: num(c.amount), group: c.group || 'office', custom: true, party: c.party || '', partyName: c.partyName || '' });
   }
   return rows;
+}
+
+/* اسم الطرف المسؤول عن بند تكلفة (الخط أو الوكيل) */
+export function carrierPartyName(s, row) {
+  if (!row || row.group !== 'carrier') return '';
+  const kind = row.party === 'fwd' ? 'fwd' : 'line';
+  return row.partyName || (kind === 'fwd' ? s.fwdName : s.lineName) || '';
+}
+
+/* إجمالي رسوم الخط والوكيل، مقسّمة بالطرف */
+export function carrierByParty(s) {
+  const out = {};
+  for (const r of costRows(s)) {
+    if (r.group !== 'carrier' || !r.amount) continue;
+    const name = carrierPartyName(s, r) || 'غير محدد';
+    out[name] = (out[name] || 0) + r.amount;
+  }
+  return out;
+}
+
+export function carrierTotal(s) {
+  return groupTotals(s).carrier || 0;
 }
 
 export function groupTotals(s) {
