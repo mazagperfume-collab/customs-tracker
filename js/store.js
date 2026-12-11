@@ -1,10 +1,11 @@
 /* ============================================================
-   الحالة + عمليات الحفظ والنسخ الاحتياطي
+   الحالة + الحفظ + الترقية + النسخ الاحتياطي
    ============================================================ */
 
 import * as db from './db.js';
-import { uid, todayISO } from './util.js';
-import { emptyShipment, DOCS, STAGES, GROUPS, APP } from './schema.js';
+import { uid, todayISO, num } from './util.js';
+import { emptyShipment, emptyCosts, DOCS, STAGES, GROUPS, APP, COST_LINES } from './schema.js';
+import { invoiceLinesTotal } from './calc.js';
 
 export const state = { files: [], ready: false, error: '' };
 
@@ -19,20 +20,75 @@ function emit() {
   listeners.forEach((fn) => fn());
 }
 
+/* ---------- ترقية السجلات القديمة ----------
+   نسخة 1 كانت تحفظ التكاليف كأرقام مباشرة على الملف (duty, vat, ...).
+   الترقية تنقلها إلى costs[key] = {amount, label} وتضيف الحقول الجديدة،
+   فلا تضيع أي بيانات محفوظة على الجهاز. تعمل عند كل تحميل وحفظ (idempotent).
+*/
+function normalizeCosts(raw) {
+  const costs = emptyCosts();
+  const rawCosts = raw && raw.costs;
+  if (rawCosts && typeof rawCosts === 'object' && !Array.isArray(rawCosts)) {
+    for (const k of Object.keys(costs)) {
+      if (rawCosts[k] === undefined || rawCosts[k] === null) continue;
+      const v = rawCosts[k];
+      if (typeof v === 'object') costs[k] = { amount: num(v.amount), label: v.label || '' };
+      else costs[k] = { amount: num(v), label: '' };
+    }
+  }
+  /* الأرقام القديمة على مستوى الملف */
+  for (const line of COST_LINES) {
+    const legacy = raw ? raw[line.key] : undefined;
+    if (legacy === undefined || legacy === null || legacy === '') continue;
+    if (costs[line.key] && costs[line.key].amount) continue;
+    costs[line.key] = { amount: num(legacy), label: costs[line.key] ? costs[line.key].label : '' };
+  }
+  return costs;
+}
+
+function normalizeLine(l) {
+  return {
+    id: l.id || uid(),
+    desc: l.desc || '',
+    qty: l.qty === '' || l.qty === undefined ? '' : num(l.qty),
+    unit: l.unit === '' || l.unit === undefined ? '' : num(l.unit),
+    currency: l.currency || '',
+    hs: l.hs || '',
+  };
+}
+
 function normalize(raw) {
   const base = emptyShipment();
-  const s = { ...base, ...raw };
+  const s = { ...base, ...(raw || {}) };
+
   s.docs = { ...base.docs };
   if (raw && raw.docs) {
     for (const d of DOCS) s.docs[d.key] = { done: false, date: '', note: '', ...(raw.docs[d.key] || {}) };
   }
   s.stages = { ...base.stages };
   if (raw && raw.stages) for (const st of STAGES) s.stages[st.key] = raw.stages[st.key] || '';
+
   for (const g of GROUPS) {
-    for (const f of g.fields) {
+    for (const f of g.fields || []) {
       if (s[f.key] === undefined || s[f.key] === null) s[f.key] = f.def !== undefined ? f.def : '';
     }
   }
+
+  s.costs = normalizeCosts(raw);
+  /* لا نكرر الأرقام القديمة على مستوى الملف */
+  for (const line of COST_LINES) delete s[line.key];
+
+  s.invoiceLines = Array.isArray(raw && raw.invoiceLines) ? raw.invoiceLines.map(normalizeLine) : [];
+  s.customCosts = Array.isArray(raw && raw.customCosts)
+    ? raw.customCosts.map((c) => ({ id: c.id || uid(), label: c.label || '', amount: num(c.amount), group: c.group || 'office' }))
+    : [];
+  s.outstanding = Array.isArray(raw && raw.outstanding)
+    ? raw.outstanding.map((o) => ({ id: o.id || uid(), text: o.text || '', done: !!o.done }))
+    : [];
+  s.log = Array.isArray(raw && raw.log) ? raw.log : [];
+
+  if (s.invoiceLines.length) s.invoiceValue = invoiceLinesTotal(s);
+  s.schemaVersion = APP.schemaVersion;
   return s;
 }
 
@@ -94,12 +150,7 @@ export function sorted() {
 
 /* ---------- نسخ احتياطي ---------- */
 export function exportPayload() {
-  return {
-    app: 'takhlees',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    files: state.files,
-  };
+  return { app: 'takhlees', version: APP.schemaVersion, exportedAt: new Date().toISOString(), files: state.files };
 }
 
 export function exportFileName() {
@@ -130,33 +181,53 @@ export async function seedDemo() {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - n);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
+  const costs = (obj) => {
+    const c = emptyCosts();
+    for (const k of Object.keys(obj)) c[k] = { amount: obj[k], label: '' };
+    return c;
+  };
+
   const a = emptyShipment();
   Object.assign(a, {
     fileNo: '2026/145',
     acidNo: '20261234567890123',
+    acidDate: back(40),
+    declNo: '4711/2026',
     client: 'شركة النيل للتجارة',
+    importerTrn: '512345678',
     supplier: 'Shenzhen Sunlight Co.',
     originCountry: 'الصين',
     port: 'الإسكندرية',
     customsOffice: 'الإسكندرية',
+    releaseType: 'إفراج نهائي',
     arrivalDate: back(5),
+    arrivalNoticeDate: back(7),
     freeDays: 7,
     blNo: 'MAEU7741209',
     blType: 'بوليصة بحرية B/L',
     mode: 'حاوية كاملة FCL',
     vessel: 'MAERSK SEALAND',
+    containerNo: 'MSKU1234567',
+    containerSize: '40 قدم',
+    packageType: 'كراتين',
+    packages: 420,
+    grossWeight: 9800,
+    netWeight: 9200,
+    incoterm: 'CIF',
     goodsDesc: 'أدوات منزلية بلاستيكية',
     hsCode: '3924.10.00',
     invoiceValue: 24500,
     currency: 'USD',
+    exchangeRate: 48.5,
     freight: 1800,
-    insurance: 120,
-    duty: 61250,
-    vat: 42875,
-    clearanceFee: 9500,
-    portFees: 4300,
-    transport: 6500,
+    brokerName: 'مكتب النور للتخليص',
+    dutyPayer: 'على المستورد',
   });
+  a.costs = costs({ duty: 61250, tableTax: 4800, vat: 42875, devFee: 6125, customsServices: 1200, inspectionFee: 750, groundRent: 3400, portFees: 4300, handling: 2800, transport: 6500, clearanceFee: 9500, bankFees: 1500 });
+  a.invoiceLines = [
+    { id: 'l1', desc: 'أطقم أدوات مطبخ ستانلس', qty: 300, unit: 65, currency: 'USD', hs: '7323.93.00' },
+    { id: 'l2', desc: 'علب تخزين بلاستيك', qty: 120, unit: 50, currency: 'USD', hs: '3924.10.00' },
+  ];
   a.stages.docs = back(12);
   a.stages.acid = back(10);
   a.stages.manifest = back(6);
@@ -164,6 +235,7 @@ export async function seedDemo() {
   for (const k of ['invoice', 'packing', 'bl', 'origin', 'acid', 'manifest', 'arrival', 'importerDocs', 'authorization']) {
     a.docs[k] = { done: true, date: back(6), note: '' };
   }
+  a.outstanding = [{ id: 'o1', text: 'استلام شهادة المطابقة من GOEIC', done: false }];
 
   const b = emptyShipment();
   Object.assign(b, {
@@ -173,18 +245,22 @@ export async function seedDemo() {
     originCountry: 'ماليزيا',
     port: 'الدخيلة',
     customsOffice: 'الدخيلة',
+    releaseType: 'إفراج نهائي',
     arrivalDate: back(1),
     freeDays: 5,
     blNo: 'COSU8820014',
     mode: 'حاوية كاملة FCL',
+    containerNo: 'TGHU7654321',
+    containerSize: '40 قدم HQ',
     goodsDesc: 'زيت نخيل خام',
     hsCode: '1511.10.00',
     invoiceValue: 88000,
     currency: 'USD',
+    exchangeRate: 48.5,
     freight: 3400,
-    insurance: 400,
     clearanceFee: 12000,
   });
+  b.costs = costs({ duty: 0, clearanceFee: 12000 });
   b.stages.docs = back(8);
   b.stages.acid = back(7);
   for (const k of ['invoice', 'packing', 'bl', 'origin', 'acid', 'health']) b.docs[k] = { done: true, date: back(7), note: '' };
@@ -197,6 +273,7 @@ export async function seedDemo() {
     originCountry: 'سويسرا',
     port: 'مطار القاهرة',
     customsOffice: 'مطار القاهرة',
+    releaseType: 'إفراج مؤقت / سماح مؤقت',
     arrivalDate: back(2),
     freeDays: 3,
     blNo: '020-44118822',
@@ -206,11 +283,11 @@ export async function seedDemo() {
     hsCode: '3004.90.00',
     invoiceValue: 15600,
     currency: 'EUR',
+    exchangeRate: 52.8,
     freight: 900,
-    insurance: 90,
-    duty: 0,
     clearanceFee: 7000,
   });
+  c.costs = costs({ duty: 0, clearanceFee: 7000, fineDeclaration: 2500 });
   c.stages.docs = back(9);
   c.stages.acid = back(8);
   c.stages.manifest = back(4);
@@ -218,10 +295,9 @@ export async function seedDemo() {
   c.onHold = true;
   c.holdReason = 'في انتظار موافقة وزارة الصحة';
   for (const k of ['invoice', 'packing', 'bl', 'acid', 'arrival']) c.docs[k] = { done: true, date: back(4), note: '' };
+  c.outstanding = [{ id: 'o2', text: 'موافقة وزارة الصحة على الأصناف', done: false }, { id: 'o3', text: 'سداد فرق التثمين', done: true }];
 
-  for (const s of [a, b, c]) {
-    await save(s);
-  }
+  for (const s of [a, b, c]) await save(s);
   return 3;
 }
 

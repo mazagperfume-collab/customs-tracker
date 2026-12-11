@@ -1,11 +1,14 @@
 /* ============================================================
-   تفاصيل الملف: الأيام، المراحل، المستندات، البيانات، التكاليف
+   تفاصيل الملف: الأيام، المراحل، المستندات، الفاتورة، التكاليف
    ============================================================ */
 
 import * as store from '../store.js';
-import { APP, STAGES, DOCS, GROUPS, COST_KEYS, fieldByKey } from '../schema.js';
-import { freeDaysInfo, stageInfo, missingDocs, docsDone, costsTotal, cifValue, statusLabel, acidInfo } from '../calc.js';
-import { esc, money, plain, fmtDate, todayISO, openSheet, toast, confirmSheet, dayUnitLeft, dayUnitLate, daysPhrase } from '../util.js';
+import { APP, STAGES, DOCS, GROUPS, COST_GROUPS, fieldByKey, CURRENCIES } from '../schema.js';
+import {
+  freeDaysInfo, stageInfo, missingDocs, docsDone, groupTotals, costsTotal, finesTotal, feesTotal,
+  cifValue, statusLabel, acidInfo, invoiceTotal, lineTotal, hasInvoiceLines, releaseLabel, costRows,
+} from '../calc.js';
+import { esc, money, plain, fmtDate, todayISO, openSheet, toast, confirmSheet, dayUnitLeft, dayUnitLate, daysPhrase, num, uid } from '../util.js';
 
 function daysCard(f) {
   const fd = freeDaysInfo(f);
@@ -63,6 +66,72 @@ function docList(f) {
   }).join('')}</div>`;
 }
 
+function outstandingList(f) {
+  const items = Array.isArray(f.outstanding) ? f.outstanding : [];
+  if (!items.length) return '';
+  return `<section class="section">
+    <div class="section-head"><h2 class="section-title">معلقات الملف</h2><span class="tiny muted">${items.filter((o) => !o.done).length} مفتوح</span></div>
+    <div class="list-card">${items.map((o) => `
+      <button class="doc-row ${o.done ? 'done' : ''}" type="button" data-out="${esc(o.id)}">
+        <span class="check"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+        <span class="doc-main"><span class="doc-label">${esc(o.text)}</span></span>
+      </button>`).join('')}</div>
+  </section>`;
+}
+
+function invoiceSection(f) {
+  if (!hasInvoiceLines(f)) {
+    return `<section class="section">
+      <div class="section-head"><h2 class="section-title">أصناف الفاتورة</h2><a class="section-link" href="#/edit/${esc(f.id)}">إضافة</a></div>
+      <div class="card card-pad small muted">مفيش أصناف مسجلة. قيمة الفاتورة المدخلة: ${esc(money(f.invoiceValue || 0, f.currency || ''))}</div>
+    </section>`;
+  }
+  const cur = f.currency || '';
+  const total = invoiceTotal(f);
+  const rate = num(f.exchangeRate);
+  return `<section class="section">
+    <div class="section-head"><h2 class="section-title">أصناف الفاتورة</h2><span class="tiny muted">${f.invoiceLines.length} صنف</span></div>
+    <div class="list-card">
+      ${f.invoiceLines.map((l) => `
+        <div class="inv-line">
+          <div class="inv-line-main">
+            <div class="inv-line-desc">${esc(l.desc || 'صنف')}</div>
+            <div class="tiny muted">${esc(plain(l.qty))} × ${esc(plain(l.unit))}${l.currency ? ' ' + esc(l.currency) : ''}${l.hs ? ' · HS ' + esc(l.hs) : ''}</div>
+          </div>
+          <div class="inv-line-total num">${esc(plain(lineTotal(l)))}</div>
+        </div>`).join('')}
+      <div class="total-row"><span>إجمالي الفاتورة</span><span class="num">${esc(money(total, cur))}</span></div>
+      ${rate ? `<div class="total-row sub"><span>بالجنيه (سعر الصرف ${esc(plain(rate))})</span><span class="num">${esc(money(total * rate, APP.currency))}</span></div>` : ''}
+    </div>
+  </section>`;
+}
+
+function costsSection(f) {
+  const rows = costRows(f);
+  const totals = groupTotals(f);
+  const blocks = COST_GROUPS.map((g) => {
+    const lines = rows.filter((r) => r.group === g.key && r.amount);
+    const isFines = !!g.fines;
+    return `<div class="cost-block-view ${isFines ? 'fines' : ''}">
+      <div class="cost-block-head"><span>${esc(g.label)}</span><span class="num">${esc(plain(totals[g.key] || 0))}</span></div>
+      ${lines.length
+        ? lines.map((r) => `<div class="cost-row"><span class="k">${esc(r.label)}</span><span class="v">${esc(plain(r.amount))}</span></div>`).join('')
+        : `<div class="cost-row empty"><span class="k">لا يوجد بنود مسجلة</span><span class="v">0</span></div>`}
+    </div>`;
+  }).join('');
+
+  return `<section class="section">
+    <div class="section-head"><h2 class="section-title">التكاليف</h2><a class="section-link" href="#/edit/${esc(f.id)}">تعديل</a></div>
+    <div class="list-card">
+      ${blocks}
+      <div class="total-row sub"><span>الرسوم والمصروفات</span><span class="num">${esc(money(feesTotal(f), APP.currency))}</span></div>
+      <div class="total-row sub fines-row"><span>الغرامات والجزاءات</span><span class="num">${esc(money(finesTotal(f), APP.currency))}</span></div>
+      <div class="cost-total"><span>الإجمالي</span><span class="v">${esc(money(costsTotal(f), APP.currency))}</span></div>
+    </div>
+    <div class="footnote">${f.costsPaid ? 'التكاليف محصلة من العميل.' : 'التكاليف لسه غير محصلة.'}${num(f.exchangeRate) ? ` — سعر الصرف المستخدم ${esc(plain(f.exchangeRate))}.` : ''}</div>
+  </section>`;
+}
+
 function fmtVal(field, v) {
   if (v === '' || v === null || v === undefined) return '';
   if (field.type === 'date') return fmtDate(v);
@@ -73,14 +142,14 @@ function fmtVal(field, v) {
 function dataSections(f) {
   const out = [];
   for (const g of GROUPS) {
-    if (g.key === 'costs' || g.key === 'notes') continue;
+    if (g.custom || g.key === 'notes') continue;
     const rows = [];
-    for (const fld of g.fields) {
+    for (const fld of g.fields || []) {
       const v = f[fld.key];
       if (v === '' || v === null || v === undefined) continue;
-      const isNum = fld.type === 'number' && ['invoiceValue', 'freight', 'insurance'].includes(fld.key);
-      const text = isNum ? money(v, f.currency || '') : fmtVal(fld, v);
-      rows.push(`<div class="kv-row"><div class="kv-k">${esc(fld.label)}</div><div class="kv-v ${isNum ? 'mono' : ''}">${esc(text)}</div></div>`);
+      const isMoney = fld.type === 'number' && ['invoiceValue', 'freight'].includes(fld.key);
+      const text = isMoney ? money(v, f.currency || '') : fmtVal(fld, v);
+      rows.push(`<div class="kv-row"><div class="kv-k">${esc(fld.label)}</div><div class="kv-v ${isMoney || fld.type === 'number' ? 'mono' : ''}">${esc(text)}</div></div>`);
     }
     if (g.key === 'file') {
       const ai = acidInfo(f);
@@ -88,7 +157,7 @@ function dataSections(f) {
         rows.push(`<div class="kv-row"><div class="kv-k">صلاحية ACID</div><div class="kv-v ${ai.warn ? '' : 'mono'}" style="${ai.warn ? 'color:#b3261e' : ''}">${esc(fmtDate(ai.expiry))}${ai.warn ? ` · باقي ${esc(daysPhrase(Math.max(0, ai.daysLeft)))}` : ''}</div></div>`);
       }
     }
-    if (g.key === 'goods' && (Number(f.invoiceValue) || Number(f.freight) || Number(f.insurance))) {
+    if (g.key === 'goods' && (invoiceTotal(f) || num(f.freight))) {
       rows.push(`<div class="kv-row"><div class="kv-k">القيمة التقديرية CIF</div><div class="kv-v mono">${esc(money(cifValue(f), f.currency || ''))}</div></div>`);
     }
     if (rows.length) {
@@ -99,18 +168,6 @@ function dataSections(f) {
     }
   }
   return out.join('');
-}
-
-function costsCard(f) {
-  const rows = COST_KEYS.map((k) => {
-    const fld = fieldByKey(k);
-    return `<div class="cost-row"><span class="k">${esc(fld ? fld.label : k)}</span><span class="v">${esc(plain(f[k]))}</span></div>`;
-  }).join('');
-  return `<div class="list-card">
-    ${rows}
-    <div class="cost-total"><span>الإجمالي</span><span class="v">${esc(money(costsTotal(f), APP.currency))}</span></div>
-  </div>
-  <div class="footnote">${f.costsPaid ? 'التكاليف محصلة من العميل.' : 'التكاليف لسه غير محصلة.'}</div>`;
 }
 
 export default function fileView({ param }) {
@@ -126,6 +183,7 @@ export default function fileView({ param }) {
   const label = statusLabel(f);
   const miss = missingDocs(f);
   const done = docsDone(f);
+  const rel = releaseLabel(f);
 
   const html = `
   <div class="wrap">
@@ -137,6 +195,7 @@ export default function fileView({ param }) {
         </div>
         <span class="badge ${label.key === 'done' ? 'ok' : label.key === 'hold' ? 'danger' : 'brand'}">${esc(label.label)}</span>
       </div>
+      ${rel ? `<div class="badge" style="margin-top:8px">${esc(rel)}</div>` : ''}
       ${f.onHold && f.holdReason ? `<div class="badge danger" style="margin-top:8px">${esc(f.holdReason)}</div>` : ''}
     </div>
 
@@ -155,11 +214,9 @@ export default function fileView({ param }) {
       <div class="footnote">اضغط على المستند لتأكيده بتاريخ اليوم، أو لفتح التاريخ والملاحظة.</div>
     </section>
 
-    <section class="section">
-      <div class="section-head"><h2 class="section-title">التكاليف</h2><a class="section-link" href="#/edit/${esc(f.id)}">تعديل</a></div>
-      ${costsCard(f)}
-    </section>
-
+    ${outstandingList(f)}
+    ${invoiceSection(f)}
+    ${costsSection(f)}
     ${dataSections(f)}
 
     ${f.log && f.log.length ? `<section class="section">
@@ -192,6 +249,17 @@ export default function fileView({ param }) {
       });
       root.querySelectorAll('[data-doc]').forEach((btn) => {
         btn.addEventListener('click', () => docTap(f.id, btn.dataset.doc));
+      });
+      root.querySelectorAll('[data-out]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const s = store.byId(f.id);
+          const item = (s.outstanding || []).find((o) => o.id === btn.dataset.out);
+          if (!item) return;
+          item.done = !item.done;
+          store.addLog(s, `${item.done ? 'تم' : 'إعادة فتح'}: ${item.text}`);
+          await store.save(s);
+          toast(item.done ? 'تم إقفال البند' : 'تم إعادة فتح البند');
+        });
       });
       const del = root.querySelector('#delBtn');
       del.addEventListener('click', async () => {

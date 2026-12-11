@@ -332,3 +332,44 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .row-link .chev svg { width: 16px; height: 16px; transform: scaleX(-1); }
 .footnote { font-size: 11.5px; color: var(--ink-3); padding: 8px 4px 0; line-height: 1.6; }
 .divider { height: 1px; background: var(--line); margin: 12px 0; }
+
+/* ---------- أصناف الفاتورة ---------- */
+.inv-row { border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 8px; background: var(--surface); }
+.inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.inv-row .input, .inv-row .select { min-height: 40px; font-size: 13px; }
+.inv-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.inv-line-total { font-weight: 700; font-size: 13px; }
+.inv-line { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.inv-line-main { flex: 1; min-width: 0; }
+.inv-line-desc { font-size: 13.5px; font-weight: 600; }
+.inv-line .inv-line-total { font-variant-numeric: tabular-nums; }
+
+/* ---------- محرر التكاليف ---------- */
+.cost-block { border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 10px; background: var(--surface); }
+.cost-block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); padding: 2px 2px 8px; }
+.cost-edit { display: grid; grid-template-columns: 1fr 96px; gap: 6px; margin-bottom: 6px; }
+.cost-edit .input { min-height: 40px; font-size: 13px; }
+.cost-edit .cost-label { color: var(--ink-2); }
+.cost-edit.custom .custom-group { grid-column: 1 / -1; min-height: 38px; font-size: 12.5px; }
+.cost-edit.custom .custom-del { grid-column: 1 / -1; justify-self: end; min-height: 32px; }
+.total-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; font-size: 13.5px; font-weight: 700; border-top: 1px solid var(--line); }
+.total-row.sub { font-weight: 600; font-size: 12.5px; color: var(--ink-2); }
+.total-row.fines-row { color: var(--danger); }
+.total-row.grand { background: var(--surface-2); border-radius: 8px; margin-top: 6px; font-size: 15px; border-top: 0; }
+
+/* ---------- عرض التكاليف ---------- */
+.cost-block-view { border-bottom: 1px solid var(--line); }
+.cost-block-view .cost-block-head { background: var(--surface-2); padding: 8px 12px; margin: 0; }
+.cost-block-view.fines .cost-block-head { background: var(--danger-soft); color: var(--danger); }
+.cost-row.empty .k { color: var(--ink-3); font-style: normal; }
+
+/* ---------- معلقات الملف ---------- */
+.out-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.out-row .input { flex: 1; min-height: 40px; font-size: 13px; }
+.small-switch { width: 38px; height: 24px; flex: 0 0 38px; }
+.small-switch i::after { width: 18px; height: 18px; }
+.small-switch input:checked + i::after { transform: translateX(-14px); }
+
+/* ---------- تصفية نوع الإفراج ---------- */
+.release-filter { padding: 0 12px 8px; }
+.release-filter .select { min-height: 40px; font-size: 13px; }

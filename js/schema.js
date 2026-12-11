@@ -11,6 +11,7 @@ export const APP = {
   stuckDays: 5,
   acidMonths: 6,
   acidWarnDays: 30,
+  schemaVersion: 2,
 };
 
 export const PORTS = [
@@ -28,6 +29,18 @@ export const PORTS = [
 ];
 
 export const CURRENCIES = ['USD', 'EUR', 'EGP', 'GBP', 'AED', 'SAR', 'CNY'];
+
+/* أنواع الإفراج */
+export const RELEASE_TYPES = [
+  'إفراج نهائي',
+  'إفراج مؤقت / سماح مؤقت',
+  'إعادة تصدير',
+  'إفراج للمنطقة الحرة',
+  'إفراج لترانزيت',
+  'إفراج تحت التحفظ',
+  'إفراج لجهة حكومية',
+  'أخرى',
+];
 
 /* مراحل الملف بالترتيب */
 export const STAGES = [
@@ -63,7 +76,65 @@ export const DOCS = [
   { key: 'authorization', label: 'توكيل للمستخلص', hint: 'تفويض بالتخليص نيابة عن المستورد' },
 ];
 
-/* الحقول: كل ما يظهر في نموذج الملف */
+/* ---------- بنود التكاليف ---------- */
+export const COST_GROUPS = [
+  {
+    key: 'gov',
+    label: 'الرسوم والضرائب الحكومية',
+    lines: [
+      { key: 'duty', label: 'الرسوم الجمركية' },
+      { key: 'tableTax', label: 'ضريبة الجدول' },
+      { key: 'vat', label: 'ضريبة القيمة المضافة' },
+      { key: 'devFee', label: 'رسم تنمية الموارد المالية' },
+      { key: 'customsServices', label: 'رسم الخدمات الجمركية' },
+      { key: 'equivalentServices', label: 'رسم نظير الخدمات' },
+      { key: 'inspectionFee', label: 'رسوم المعاينة' },
+      { key: 'valuationFee', label: 'رسوم التثمين' },
+      { key: 'goeicFee', label: 'رسوم الهيئة العامة للرقابة على الصادرات والواردات' },
+      { key: 'conformityCert', label: 'شهادة المطابقة' },
+      { key: 'deliveryPermit', label: 'تصريح التسليم' },
+    ],
+  },
+  {
+    key: 'port',
+    label: 'الميناء والمناولة',
+    lines: [
+      { key: 'groundRent', label: 'الأرضيات والتخزين' },
+      { key: 'portFees', label: 'رسوم الميناء وهيئة الميناء' },
+      { key: 'handling', label: 'أوناش وتفريغ ومناولة' },
+      { key: 'weighing', label: 'رسوم الوزن' },
+      { key: 'transport', label: 'النقل الداخلي' },
+    ],
+  },
+  {
+    key: 'office',
+    label: 'المكتب وأخرى',
+    lines: [
+      { key: 'clearanceFee', label: 'أتعاب التخليص' },
+      { key: 'bankFees', label: 'رسوم البنك وفتح الاعتماد' },
+      { key: 'insurance', label: 'التأمين' },
+      { key: 'otherCost', label: 'أخرى' },
+    ],
+  },
+  {
+    key: 'fines',
+    label: 'الغرامات والجزاءات',
+    fines: true,
+    lines: [
+      { key: 'fineGroundRent', label: 'غرامات الأرضيات والتأخير' },
+      { key: 'fineCustoms', label: 'غرامات مخالفات جمركية' },
+      { key: 'fineDeclaration', label: 'غرامات تصريح أو بيانات' },
+    ],
+  },
+];
+
+export const COST_LINES = COST_GROUPS.flatMap((g) => g.lines.map((l) => ({ ...l, group: g.key })));
+
+export function costLine(key) {
+  return COST_LINES.find((l) => l.key === key) || null;
+}
+
+/* ---------- الحقول ---------- */
 export const GROUPS = [
   {
     key: 'file',
@@ -75,6 +146,8 @@ export const GROUPS = [
       { key: 'declNo', label: 'رقم البيان الجمركي', type: 'text' },
       { key: 'declDate', label: 'تاريخ البيان', type: 'date' },
       { key: 'customsOffice', label: 'الميناء الجمركي', type: 'select', options: PORTS },
+      { key: 'releaseType', label: 'نوع الإفراج', type: 'select', options: RELEASE_TYPES },
+      { key: 'releaseTypeOther', label: 'نوع الإفراج (لو أخرى)', type: 'text', showIf: { key: 'releaseType', value: 'أخرى' } },
     ],
   },
   {
@@ -88,11 +161,17 @@ export const GROUPS = [
       { key: 'voyage', label: 'رقم الرحلة', type: 'text' },
       { key: 'portOfLoading', label: 'ميناء الشحن', type: 'text' },
       { key: 'port', label: 'ميناء الوصول', type: 'select', options: PORTS, req: true },
+      { key: 'arrivalNoticeDate', label: 'تاريخ إشعار الوصول', type: 'date' },
       { key: 'arrivalDate', label: 'تاريخ الوصول', type: 'date' },
       { key: 'freeDays', label: 'الأيام المجانية', type: 'number', unit: 'يوم', def: 7 },
+      { key: 'manifestNo', label: 'رقم المنافيست', type: 'text' },
       { key: 'containers', label: 'عدد الحاويات', type: 'number' },
+      { key: 'containerNo', label: 'أرقام الحاويات', type: 'text', ph: 'MSKU1234567, TGHU7654321' },
+      { key: 'containerSize', label: 'مقاس الحاوية', type: 'select', options: ['20 قدم', '40 قدم', '40 قدم HQ', '45 قدم', 'أخرى'] },
+      { key: 'packageType', label: 'نوع الطرود', type: 'select', options: ['كراتين', 'طبليات', 'براميل', 'أكياس', 'لفائف', 'طرود', 'أخرى'] },
       { key: 'packages', label: 'عدد الطرود', type: 'number' },
       { key: 'grossWeight', label: 'الوزن القائم', type: 'number', unit: 'كجم' },
+      { key: 'netWeight', label: 'الوزن الصافي', type: 'number', unit: 'كجم' },
       { key: 'incoterm', label: 'شرط التسليم', type: 'select', options: ['CIF', 'FOB', 'CFR', 'EXW', 'DAP', 'DDP', 'FCA'] },
     ],
   },
@@ -105,8 +184,11 @@ export const GROUPS = [
       { key: 'supplier', label: 'المورد / المصدر', type: 'text' },
       { key: 'originCountry', label: 'بلد المنشأ', type: 'text' },
       { key: 'exporterReg', label: 'رقم تسجيل المصدر', type: 'text' },
-      { key: 'shippingLine', label: 'الخط الملاحي / الوكيل', type: 'text' },
+      { key: 'shippingLine', label: 'الخط الملاحي', type: 'text' },
+      { key: 'shippingAgent', label: 'الوكيل الملاحي', type: 'text' },
+      { key: 'brokerName', label: 'المستخلص / المكتب', type: 'text' },
       { key: 'warehouse', label: 'المخزن / جهة التسليم', type: 'text' },
+      { key: 'dutyPayer', label: 'سداد الرسوم', type: 'select', options: ['على المستورد', 'على المكتب ثم التحصيل', 'دفعة مقدمة'] },
     ],
   },
   {
@@ -115,30 +197,16 @@ export const GROUPS = [
     fields: [
       { key: 'goodsDesc', label: 'وصف البضاعة', type: 'textarea' },
       { key: 'hsCode', label: 'بند التعريفة HS', type: 'text', ph: 'مثال: 3303.00.00' },
-      { key: 'quantity', label: 'الكمية', type: 'text' },
-      { key: 'assessedValue', label: 'قيمة التثمين', type: 'number' },
-      { key: 'invoiceValue', label: 'قيمة الفاتورة', type: 'number' },
-      { key: 'currency', label: 'العملة', type: 'select', options: CURRENCIES, def: 'USD' },
+      { key: 'quantity', label: 'الكمية الإجمالية', type: 'text', ph: 'مثال: 1200 كرتونة' },
+      { key: 'invoiceValue', label: 'قيمة الفاتورة', type: 'number', hint: 'تُحسب تلقائياً من أصناف الفاتورة لو مسجلة' },
+      { key: 'currency', label: 'عملة الفاتورة', type: 'select', options: CURRENCIES, def: 'USD' },
+      { key: 'exchangeRate', label: 'سعر الصرف', type: 'number', unit: 'جنيه', hint: 'سعر تحويل عملة الفاتورة للجنيه' },
       { key: 'freight', label: 'النولون', type: 'number' },
-      { key: 'insurance', label: 'التأمين', type: 'number' },
     ],
   },
-  {
-    key: 'costs',
-    label: 'التكاليف',
-    fields: [
-      { key: 'duty', label: 'الضريبة الجمركية', type: 'number' },
-      { key: 'tableTax', label: 'ضريبة الجدول', type: 'number' },
-      { key: 'vat', label: 'ضريبة القيمة المضافة', type: 'number' },
-      { key: 'devFee', label: 'رسم تنمية الموارد', type: 'number' },
-      { key: 'groundRent', label: 'الأرضيات والغرامات', type: 'number' },
-      { key: 'clearanceFee', label: 'أتعاب التخليص', type: 'number' },
-      { key: 'portFees', label: 'رسوم الميناء والجهات', type: 'number' },
-      { key: 'transport', label: 'النقل', type: 'number' },
-      { key: 'otherCost', label: 'أخرى', type: 'number' },
-      { key: 'costsPaid', label: 'تم تحصيل التكاليف', type: 'switch' },
-    ],
-  },
+  { key: 'invoice', label: 'أصناف الفاتورة', custom: 'invoice' },
+  { key: 'costs', label: 'التكاليف', custom: 'costs' },
+  { key: 'outstanding', label: 'معلقات الملف', custom: 'outstanding' },
   {
     key: 'notes',
     label: 'ملاحظات',
@@ -146,16 +214,21 @@ export const GROUPS = [
   },
 ];
 
-export const COST_KEYS = ['duty', 'tableTax', 'vat', 'devFee', 'groundRent', 'clearanceFee', 'portFees', 'transport', 'otherCost'];
-
 export function fieldByKey(key) {
-  for (const g of GROUPS) for (const f of g.fields) if (f.key === key) return f;
+  for (const g of GROUPS) for (const f of g.fields || []) if (f.key === key) return f;
   return null;
+}
+
+export function emptyCosts() {
+  const out = {};
+  for (const l of COST_LINES) out[l.key] = { amount: 0, label: '' };
+  return out;
 }
 
 export function emptyShipment() {
   const s = {
     id: '',
+    schemaVersion: APP.schemaVersion,
     createdAt: '',
     updatedAt: '',
     onHold: false,
@@ -163,8 +236,12 @@ export function emptyShipment() {
     docs: {},
     stages: {},
     log: [],
+    invoiceLines: [],
+    customCosts: [],
+    outstanding: [],
+    costs: emptyCosts(),
   };
-  for (const g of GROUPS) for (const f of g.fields) s[f.key] = f.def !== undefined ? f.def : '';
+  for (const g of GROUPS) for (const f of g.fields || []) s[f.key] = f.def !== undefined ? f.def : '';
   for (const d of DOCS) s.docs[d.key] = { done: false, date: '', note: '' };
   for (const st of STAGES) s.stages[st.key] = '';
   return s;

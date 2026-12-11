@@ -1,11 +1,11 @@
 /* ============================================================
-   حسابات الملف: الأيام المتاحة، المرحلة الحالية، التكاليف
+   حسابات الملف: الأيام، المرحلة، الفاتورة، التكاليف
    ============================================================ */
 
-import { APP, STAGES, DOCS, COST_KEYS } from './schema.js';
+import { APP, STAGES, DOCS, COST_GROUPS, COST_LINES, costLine } from './schema.js';
 import { num, daysSince, dayDiff, daysPhrase, docsPhrase, todayISO } from './util.js';
 
-/* الأيام المتاحة في الميناء قبل بدء الأرضيات */
+/* ---------- الأيام في الميناء ---------- */
 export function freeDaysInfo(s) {
   const free = s.freeDays === '' || s.freeDays === undefined ? 0 : num(s.freeDays);
   const since = s.arrivalDate ? daysSince(s.arrivalDate) : null;
@@ -24,21 +24,7 @@ export function freeDaysInfo(s) {
   };
 }
 
-/* المرحلة الحالية = آخر مرحلة لها تاريخ */
-export function stageInfo(s) {
-  let idx = -1;
-  STAGES.forEach((st, i) => {
-    if (s.stages && s.stages[st.key]) idx = i;
-  });
-  const current = idx >= 0 ? STAGES[idx] : null;
-  const next = idx + 1 < STAGES.length ? STAGES[idx + 1] : null;
-  const done = idx === STAGES.length - 1;
-  const sinceCurrent = current ? daysSince(s.stages[current.key]) : null;
-  const stuck = !!current && !done && sinceCurrent !== null && sinceCurrent >= APP.stuckDays && !s.onHold;
-  return { idx, current, next, done, sinceCurrent, stuck, progress: Math.round(((idx + 1) / STAGES.length) * 100) };
-}
-
-/* صلاحية رقم ACID: 6 شهور من الإصدار */
+/* ---------- صلاحية ACID ---------- */
 export function acidInfo(s) {
   if (!s.acidDate) return { known: false };
   const d = parseDateAddMonths(s.acidDate, APP.acidMonths);
@@ -54,6 +40,20 @@ function parseDateAddMonths(iso, months) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/* ---------- المراحل ---------- */
+export function stageInfo(s) {
+  let idx = -1;
+  STAGES.forEach((st, i) => {
+    if (s.stages && s.stages[st.key]) idx = i;
+  });
+  const current = idx >= 0 ? STAGES[idx] : null;
+  const next = idx + 1 < STAGES.length ? STAGES[idx + 1] : null;
+  const done = idx === STAGES.length - 1;
+  const sinceCurrent = current ? daysSince(s.stages[current.key]) : null;
+  const stuck = !!current && !done && sinceCurrent !== null && sinceCurrent >= APP.stuckDays && !s.onHold;
+  return { idx, current, next, done, sinceCurrent, stuck, progress: Math.round(((idx + 1) / STAGES.length) * 100) };
+}
+
 export function statusLabel(s) {
   if (s.onHold) return { key: 'hold', label: 'متوقف' };
   const st = stageInfo(s);
@@ -62,6 +62,13 @@ export function statusLabel(s) {
   return { key: 'open', label: st.current.short };
 }
 
+export function releaseLabel(s) {
+  if (!s.releaseType) return '';
+  if (s.releaseType === 'أخرى') return s.releaseTypeOther || 'أخرى';
+  return s.releaseType;
+}
+
+/* ---------- المستندات ---------- */
 export function missingDocs(s) {
   const out = [];
   for (const d of DOCS) {
@@ -75,16 +82,88 @@ export function docsDone(s) {
   return DOCS.length - missingDocs(s).length;
 }
 
+/* ---------- الفاتورة ---------- */
+export function lineTotal(l) {
+  return num(l.qty) * num(l.unit);
+}
+
+export function invoiceLinesTotal(s) {
+  const lines = Array.isArray(s.invoiceLines) ? s.invoiceLines : [];
+  return lines.reduce((sum, l) => sum + lineTotal(l), 0);
+}
+
+export function hasInvoiceLines(s) {
+  return Array.isArray(s.invoiceLines) && s.invoiceLines.length > 0;
+}
+
+export function invoiceTotal(s) {
+  return hasInvoiceLines(s) ? invoiceLinesTotal(s) : num(s.invoiceValue);
+}
+
+/* ---------- التكاليف ---------- */
+function amountOf(entry) {
+  if (entry === null || entry === undefined) return 0;
+  if (typeof entry === 'number') return entry;
+  return num(entry.amount);
+}
+
+export function costAmount(s, key) {
+  return s.costs ? amountOf(s.costs[key]) : 0;
+}
+
+export function costLabel(s, key) {
+  const saved = s.costs && s.costs[key] && typeof s.costs[key] === 'object' ? s.costs[key].label : '';
+  if (saved) return saved;
+  const line = costLine(key);
+  return line ? line.label : key;
+}
+
+/* كل بنود التكاليف بما فيها البنود الحرة */
+export function costRows(s) {
+  const rows = [];
+  for (const g of COST_GROUPS) {
+    for (const l of g.lines) {
+      rows.push({ key: l.key, label: costLabel(s, l.key), amount: costAmount(s, l.key), group: g.key, custom: false });
+    }
+  }
+  for (const c of Array.isArray(s.customCosts) ? s.customCosts : []) {
+    rows.push({ key: c.id, label: c.label || 'بند إضافي', amount: num(c.amount), group: c.group || 'office', custom: true });
+  }
+  return rows;
+}
+
+export function groupTotals(s) {
+  const totals = {};
+  for (const g of COST_GROUPS) totals[g.key] = 0;
+  for (const r of costRows(s)) {
+    if (totals[r.group] === undefined) totals[r.group] = 0;
+    totals[r.group] += r.amount;
+  }
+  return totals;
+}
+
 export function costsTotal(s) {
-  return COST_KEYS.reduce((sum, k) => sum + num(s[k]), 0);
+  return Object.values(groupTotals(s)).reduce((a, b) => a + b, 0);
 }
 
-/* القيمة الجمركية التقديرية = الفاتورة + النولون + التأمين */
+export function finesTotal(s) {
+  return groupTotals(s).fines || 0;
+}
+
+export function feesTotal(s) {
+  return costsTotal(s) - finesTotal(s);
+}
+
+/* القيمة التقديرية CIF = الفاتورة + النولون + التأمين */
 export function cifValue(s) {
-  return num(s.invoiceValue) + num(s.freight) + num(s.insurance);
+  return invoiceTotal(s) + num(s.freight) + costAmount(s, 'insurance');
 }
 
-/* ما يحتاج انتباه — مرتب بالأهمية */
+/* ---------- ما يحتاج انتباه ---------- */
+export function outstandingOpen(s) {
+  return (Array.isArray(s.outstanding) ? s.outstanding : []).filter((o) => !o.done);
+}
+
 export function issues(s) {
   const list = [];
   const fd = freeDaysInfo(s);
@@ -105,6 +184,10 @@ export function issues(s) {
   }
   if (st.stuck) {
     list.push({ kind: 'stuck', sev: 2, label: `متوقف عند مرحلة ${st.current.short}`, detail: `${daysPhrase(st.sinceCurrent)} بدون حركة` });
+  }
+  const open = outstandingOpen(s);
+  if (open.length) {
+    list.push({ kind: 'outstanding', sev: 2, label: `${open.length} ${open.length === 1 ? 'بند معلق' : 'بنود معلقة'}`, detail: open.slice(0, 3).map((o) => o.text).join(' · ') });
   }
   return list.sort((a, b) => a.sev - b.sev);
 }

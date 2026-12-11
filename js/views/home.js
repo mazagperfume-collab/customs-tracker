@@ -3,9 +3,9 @@
    ============================================================ */
 
 import * as store from '../store.js';
-import { issues, freeDaysInfo, stageInfo, missingDocs, statusLabel, isActive } from '../calc.js';
+import { issues, freeDaysInfo, stageInfo, missingDocs, statusLabel, isActive, costsTotal, releaseLabel } from '../calc.js';
 import { esc, money, daysPhrase, docsPhrase } from '../util.js';
-import { APP, COST_KEYS } from '../schema.js';
+import { APP } from '../schema.js';
 import { canPrompt, isStandalone, promptInstall, isIOS } from '../install.js';
 
 function alertRow(item) {
@@ -36,7 +36,7 @@ export default function home() {
   }).length;
   const missing = active.filter((f) => missingDocs(f).length > 0).length;
   const stuck = active.filter((f) => stageInfo(f).stuck || f.onHold).length;
-  const costs = files.reduce((sum, f) => sum + COST_KEYS.reduce((s, k) => s + (Number(f[k]) || 0), 0), 0);
+  const costs = files.reduce((sum, f) => sum + costsTotal(f), 0);
 
   const recent = store.sorted().slice(0, 5);
 
@@ -122,6 +122,7 @@ export function fileRow(f) {
     </div>
     <div class="file-client">${esc(f.client || 'بدون عميل')}${f.goodsDesc ? ' · ' + esc(f.goodsDesc) : ''}</div>
     <div class="file-meta">
+      ${releaseLabel(f) ? `<span class="badge">${esc(releaseLabel(f))}</span>` : ''}
       ${daysBadge}
       ${miss ? `<span class="badge warn">${miss} ${docsPhrase(miss)}</span>` : `<span class="badge ok">المستندات كاملة</span>`}
       ${st.stuck ? `<span class="badge danger">متوقف ${daysPhrase(st.sinceCurrent)}</span>` : ''}

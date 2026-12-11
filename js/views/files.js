@@ -3,9 +3,9 @@
    ============================================================ */
 
 import * as store from '../store.js';
-import { freeDaysInfo, missingDocs, stageInfo, isActive } from '../calc.js';
+import { freeDaysInfo, missingDocs, stageInfo, isActive, releaseLabel } from '../calc.js';
 import { fileRow } from './home.js';
-import { APP } from '../schema.js';
+import { APP, RELEASE_TYPES } from '../schema.js';
 import { esc } from '../util.js';
 
 const FILTERS = [
@@ -19,6 +19,7 @@ const FILTERS = [
 
 let filter = 'all';
 let query = '';
+let release = '';
 
 export default function files() {
   const all = store.sorted();
@@ -26,6 +27,7 @@ export default function files() {
   const q = query.trim().toLowerCase();
   const list = all.filter((f) => {
     if (!test(f)) return false;
+    if (release && releaseLabel(f) !== release) return false;
     if (!q) return true;
     const hay = [f.fileNo, f.client, f.supplier, f.blNo, f.acidNo, f.goodsDesc, f.port, f.hsCode, f.declNo]
       .filter(Boolean).join(' ').toLowerCase();
@@ -35,6 +37,12 @@ export default function files() {
   const html = `
   <div class="search">
     <input id="q" type="search" placeholder="ابحث برقم الملف، العميل، البوليصة، ACID…" value="${esc(query)}" autocomplete="off">
+  </div>
+  <div class="release-filter">
+    <select class="select" id="releaseFilter">
+      <option value="">كل أنواع الإفراج</option>
+      ${RELEASE_TYPES.map((r) => `<option value="${esc(r)}" ${release === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
+    </select>
   </div>
   <div class="chips">
     ${FILTERS.map((f) => `<button class="chip ${f.key === filter ? 'on' : ''}" type="button" data-filter="${f.key}">${esc(f.label)}</button>`).join('')}
@@ -67,6 +75,14 @@ export default function files() {
         again.focus();
         again.setSelectionRange(pos, pos);
         window.scrollTo(0, y);
+      });
+      const relSel = root.querySelector('#releaseFilter');
+      if (relSel) relSel.addEventListener('change', () => {
+        release = relSel.value;
+        const view = document.getElementById('view');
+        const fresh = files();
+        view.innerHTML = fresh.html;
+        fresh.mount(view);
       });
       root.querySelectorAll('[data-filter]').forEach((b) => {
         b.addEventListener('click', () => {
