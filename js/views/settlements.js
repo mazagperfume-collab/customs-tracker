@@ -66,7 +66,7 @@ function row(s) {
   const st = settlementState(s);
   const dl = settlementDeadline(s);
   const openItems = (s.outstanding || []).filter((o) => !o.done).length;
-  const badge = dl.known
+  const badge = dl.known && isOpenSettlement(s)
     ? dl.expired
       ? `<span class="badge danger">انتهى السماح منذ ${Math.abs(dl.daysLeft)} يوم</span>`
       : dl.warn
