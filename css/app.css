@@ -431,3 +431,11 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .cost-edit.carrier { grid-template-columns: 1fr 96px; }
 .cost-party { grid-column: 1 / -1; display: grid; grid-template-columns: 118px 1fr; gap: 6px; margin-top: -2px; }
 .cost-party .select, .cost-party .input { min-height: 36px; font-size: 12px; }
+
+/* ---------- الضمانات ---------- */
+.g-row { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: start; padding: 11px 12px; border: 0; border-bottom: 1px solid var(--line); background: transparent; }
+.g-row:last-child { border-bottom: 0; }
+.g-main { flex: 1; min-width: 0; }
+.g-type { font-size: 13.5px; font-weight: 700; }
+.g-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.g-amount { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }

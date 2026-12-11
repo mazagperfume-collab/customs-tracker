@@ -6,6 +6,7 @@ import * as store from '../store.js';
 import { APP, PORTS, RELEASE_TYPES } from '../schema.js';
 import { groupTotals, statusLabel, stageInfo, distinctSuppliers, distinctOrigins, releaseLabel, isActive, costRows } from '../calc.js';
 import { esc, money, plain, fmtDate, todayISO, toast } from '../util.js';
+import { guaranteesSummary } from './guarantees.js';
 
 const F = { from: '', to: '', office: '', supplier: '', text: '', port: '', release: '', status: '', sort: 'total', line: '', fwd: '', groupBy: 'office', showFilters: false };
 const GROUP_LABELS = { office: 'مكتب التخليص', line: 'الخط الملاحي', fwd: 'وكيل الشحن' };
@@ -256,6 +257,22 @@ export default function reports() {
         <span>الإجمالي لكل ${esc(groupLabel)}</span>
         <span class="num">${esc(money(grand.total, APP.currency))}</span>
       </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2 class="section-title">الضمانات (منفصلة عن التكاليف)</h2>
+        <a class="section-link" href="#/guarantees">السجل</a></div>
+      ${(() => {
+        const sum = guaranteesSummary(store.state.guarantees || []);
+        const out = Object.entries(sum.outstanding).map(([c, v]) => money(v, c)).join(' · ') || '0';
+        const ret = Object.entries(sum.returned).map(([c, v]) => money(v, c)).join(' · ') || '0';
+        return `<div class="list-card">
+          <div class="rep-kv"><span>ضمانات سارية (مقدم / مستخدم)</span><span class="num">${esc(out)}</span></div>
+          <div class="rep-kv"><span>مرتجعة</span><span class="num">${esc(ret)}</span></div>
+          <div class="rep-kv ${sum.expiring.length ? 'fines' : ''}"><span>تنتهي خلال 30 يوم أو منتهية</span><span class="num">${sum.expiring.length}</span></div>
+        </div>
+        <div class="footnote">الضمانات مش ضمن إجمالي التكاليف فوق: دي فلوس مربوطة بترجع، مش مصروف.</div>`;
+      })()}
     </section>
 
     <section class="section noprint">

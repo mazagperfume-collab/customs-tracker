@@ -1,10 +1,10 @@
 /* ============================================================
-   التخزين على الجهاز (IndexedDB)
+   التخزين على الجهاز (IndexedDB) — ملفات + ضمانات
    ============================================================ */
 
 const DB_NAME = 'takhlees';
-const DB_VERSION = 1;
-const STORE = 'files';
+const DB_VERSION = 2;
+export const STORES = ['files', 'guarantees'];
 
 let dbPromise = null;
 
@@ -22,7 +22,9 @@ function open() {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+      for (const name of STORES) {
+        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -30,8 +32,8 @@ function open() {
   return dbPromise;
 }
 
-function tx(mode) {
-  return open().then((db) => db.transaction(STORE, mode).objectStore(STORE));
+function tx(storeName, mode) {
+  return open().then((db) => db.transaction(storeName, mode).objectStore(storeName));
 }
 
 function wrap(request) {
@@ -41,29 +43,29 @@ function wrap(request) {
   });
 }
 
-export async function all() {
-  const store = await tx('readonly');
+export async function all(storeName = 'files') {
+  const store = await tx(storeName, 'readonly');
   return wrap(store.getAll());
 }
 
-export async function put(item) {
-  const store = await tx('readwrite');
+export async function put(item, storeName = 'files') {
+  const store = await tx(storeName, 'readwrite');
   await wrap(store.put(item));
   return item;
 }
 
-export async function del(id) {
-  const store = await tx('readwrite');
+export async function del(id, storeName = 'files') {
+  const store = await tx(storeName, 'readwrite');
   return wrap(store.delete(id));
 }
 
-export async function clear() {
-  const store = await tx('readwrite');
+export async function clear(storeName = 'files') {
+  const store = await tx(storeName, 'readwrite');
   return wrap(store.clear());
 }
 
-export async function bulkPut(items) {
-  const store = await tx('readwrite');
+export async function bulkPut(items, storeName = 'files') {
+  const store = await tx(storeName, 'readwrite');
   await Promise.all(items.map((i) => wrap(store.put(i))));
   return items.length;
 }

@@ -4,10 +4,10 @@
 
 import * as db from './db.js';
 import { uid, todayISO, num } from './util.js';
-import { emptyShipment, emptyCosts, DOCS, STAGES, GROUPS, APP, COST_LINES } from './schema.js';
+import { emptyShipment, emptyCosts, emptyGuarantee, DOCS, STAGES, GROUPS, APP, COST_LINES, GUARANTEE_TYPES, GUARANTEE_STATUSES, BENEFICIARIES } from './schema.js';
 import { invoiceLinesTotal } from './calc.js';
 
-export const state = { files: [], ready: false, error: '' };
+export const state = { files: [], guarantees: [], ready: false, error: '' };
 
 const listeners = new Set();
 
@@ -130,11 +130,27 @@ function normalize(raw) {
   return s;
 }
 
+function normalizeGuarantee(raw) {
+  const base = emptyGuarantee();
+  const g = { ...base, ...(raw || {}) };
+  g.amount = g.amount === '' || g.amount === undefined ? '' : num(g.amount);
+  if (!GUARANTEE_TYPES.includes(g.type) && g.type !== 'أخرى') g.type = GUARANTEE_TYPES[0];
+  if (!GUARANTEE_STATUSES.some((s) => s.key === g.status)) g.status = 'submitted';
+  if (!BENEFICIARIES.includes(g.beneficiary)) g.beneficiary = 'جهة أخرى';
+  return g;
+}
+
 export async function init() {
   try {
     if (!db.isSupported()) throw new Error('no-indexeddb');
-    const rows = await db.all();
+    const rows = await db.all('files');
     state.files = rows.map(normalize);
+    try {
+      const gs = await db.all('guarantees');
+      state.guarantees = gs.map(normalizeGuarantee);
+    } catch (e) {
+      state.guarantees = [];
+    }
     state.ready = true;
   } catch (err) {
     state.error = err && err.message ? err.message : 'storage';
@@ -178,8 +194,37 @@ export async function remove(id) {
 
 export async function removeAll() {
   state.files = [];
-  await db.clear();
+  state.guarantees = [];
+  await db.clear('files');
+  try { await db.clear('guarantees'); } catch (e) {}
   emit();
+}
+
+/* ---------- الضمانات ---------- */
+export async function saveGuarantee(data) {
+  const now = new Date().toISOString();
+  const item = normalizeGuarantee(data);
+  if (!item.id) {
+    item.id = uid();
+    item.createdAt = now;
+  }
+  item.updatedAt = now;
+  const i = state.guarantees.findIndex((g) => g.id === item.id);
+  if (i >= 0) state.guarantees[i] = item;
+  else state.guarantees.unshift(item);
+  await db.put(item, 'guarantees');
+  emit();
+  return item;
+}
+
+export async function removeGuarantee(id) {
+  state.guarantees = state.guarantees.filter((g) => g.id !== id);
+  await db.del(id, 'guarantees');
+  emit();
+}
+
+export function guaranteesFor(shipmentId) {
+  return state.guarantees.filter((g) => g.shipmentId === shipmentId);
 }
 
 export function sorted() {
@@ -188,7 +233,13 @@ export function sorted() {
 
 /* ---------- نسخ احتياطي ---------- */
 export function exportPayload() {
-  return { app: 'takhlees', version: APP.schemaVersion, exportedAt: new Date().toISOString(), files: state.files };
+  return {
+    app: 'takhlees',
+    version: APP.schemaVersion,
+    exportedAt: new Date().toISOString(),
+    files: state.files,
+    guarantees: state.guarantees,
+  };
 }
 
 export function exportFileName() {
@@ -207,6 +258,16 @@ export async function importPayload(payload) {
     if (i >= 0) state.files[i] = item;
     else state.files.unshift(item);
     await db.put(item);
+  }
+  if (Array.isArray(payload.guarantees)) {
+    for (const raw of payload.guarantees) {
+      const g = normalizeGuarantee(raw);
+      if (!g.id) g.id = uid();
+      const i = state.guarantees.findIndex((x) => x.id === g.id);
+      if (i >= 0) state.guarantees[i] = g;
+      else state.guarantees.unshift(g);
+      await db.put(g, 'guarantees');
+    }
   }
   emit();
   return items.length;
@@ -373,6 +434,17 @@ export async function seedDemo() {
   c.outstanding = [{ id: 'o2', text: 'موافقة الجهة الرقابية على الأصناف', done: false }, { id: 'o3', text: 'سداد فرق التثمين', done: true }];
 
   for (const s of [a, b, c]) await save(s);
+
+  const soon = (() => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 12);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+  const saved = state.files.filter((x) => x.fileNo === '2026/145' || x.fileNo === '2026/146');
+  const fa = saved.find((x) => x.fileNo === '2026/145');
+  const fb = saved.find((x) => x.fileNo === '2026/146');
+  await saveGuarantee({ type: 'ضمان جمركي', amount: 150000, currency: 'EGP', beneficiary: 'مصلحة الجمارك', bank: 'البنك الأهلي المصري', refNo: 'LG-2026-4471', issueDate: back(60), expiryDate: soon, status: 'used', shipmentId: fa ? fa.id : '', notes: 'ضمان معاينة الشحنة' });
+  await saveGuarantee({ type: 'تأمين نقدي', amount: 25000, currency: 'EGP', beneficiary: 'الميناء', bank: '', refNo: 'DEP-9912', issueDate: back(20), expiryDate: back(2), status: 'returned', shipmentId: fa ? fa.id : '', notes: 'اترد بعد الإفراج' });
+  await saveGuarantee({ type: 'خطاب ضمان ابتدائي', amount: 18000, currency: 'USD', beneficiary: 'الهيئة', bank: 'بنك مصر', refNo: 'LG-2026-5510', issueDate: back(90), expiryDate: soon, status: 'submitted', shipmentId: fb ? fb.id : '', notes: 'يغطي أكثر من شحنة' });
   return 3;
 }
 

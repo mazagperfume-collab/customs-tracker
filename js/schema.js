@@ -46,6 +46,41 @@ export const LINE_TYPES = [
 
 export const MACHINES = ['سحب مواسير', 'حقن وصلات', 'بثق', 'تغليف'];
 
+/* ---------- الضمانات والتأمينات ---------- */
+export const GUARANTEE_TYPES = ['تأمين نقدي', 'خطاب ضمان ابتدائي', 'خطاب ضمان نهائي', 'ضمان جمركي', 'ضمان بنكي'];
+
+export const GUARANTEE_STATUSES = [
+  { key: 'submitted', label: 'مقدم' },
+  { key: 'used', label: 'مستخدم' },
+  { key: 'returned', label: 'مرتجع' },
+  { key: 'expired', label: 'منتهي' },
+];
+
+export const BENEFICIARIES = ['مصلحة الجمارك', 'الميناء', 'الهيئة', 'البنك', 'جهة أخرى'];
+
+export const GUARANTEE_WARN_DAYS = 30;
+
+export function emptyGuarantee() {
+  return {
+    id: '',
+    type: GUARANTEE_TYPES[0],
+    typeOther: '',
+    amount: '',
+    currency: 'EGP',
+    beneficiary: BENEFICIARIES[0],
+    beneficiaryOther: '',
+    bank: '',
+    refNo: '',
+    issueDate: '',
+    expiryDate: '',
+    status: 'submitted',
+    shipmentId: '',
+    notes: '',
+    createdAt: '',
+    updatedAt: '',
+  };
+}
+
 export const FOLLOWUP_STATES = [
   { key: 'waiting', label: 'بانتظار رد المكتب' },
   { key: 'answered', label: 'تم الرد' },

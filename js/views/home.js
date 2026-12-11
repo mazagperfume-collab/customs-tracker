@@ -7,6 +7,7 @@ import { issues, freeDaysInfo, stageInfo, missingDocs, statusLabel, isActive, co
 import { esc, money, daysPhrase, docsPhrase } from '../util.js';
 import { APP } from '../schema.js';
 import { canPrompt, isStandalone, promptInstall, isIOS } from '../install.js';
+import { guaranteesSummary } from './guarantees.js';
 
 function alertRow(item) {
   const f = item.file;
@@ -61,6 +62,21 @@ export default function home() {
           ${active.length ? '' : '<a class="btn primary" href="#/new">ملف جديد</a>'}
         </div>`}
     </section>
+
+    ${(() => {
+      const sum = guaranteesSummary(store.state.guarantees || []);
+      const tied = Object.entries(sum.outstanding).map(([c, v]) => money(v, c)).join(' · ');
+      if (!sum.countAll) return '';
+      return `<section class="section">
+        <div class="section-head"><h2 class="section-title">الضمانات المربوطة</h2>
+          <a class="section-link" href="#/guarantees">السجل</a></div>
+        <a class="card card-pad" href="#/guarantees" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;color:inherit">
+          <div><div class="stat-label">${sum.countOut} ضمان ساري</div>
+            <div class="strong num" style="font-size:16px">${esc(tied || '0')}</div></div>
+          ${sum.expiring.length ? `<span class="badge danger">${sum.expiring.length} محتاج متابعة</span>` : `<span class="badge ok">كله سليم</span>`}
+        </a>
+      </section>`;
+    })()}
 
     <section class="section">
       <div class="section-head"><h2 class="section-title">نظرة سريعة</h2></div>

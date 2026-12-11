@@ -10,6 +10,7 @@ import {
   openFollowups, overdueFollowups, lineSupplier, lineOrigin, carrierPartyName,
 } from '../calc.js';
 import { esc, money, plain, fmtDate, todayISO, openSheet, toast, confirmSheet, dayUnitLeft, dayUnitLate, daysPhrase, num, uid } from '../util.js';
+import { guaranteeSheet, expiryInfo, statusInfo, typeLabel, beneficiaryLabel, isOutstanding } from './guarantees.js';
 
 function daysCard(f) {
   const fd = freeDaysInfo(f);
@@ -181,6 +182,35 @@ function dataSections(f) {
   return out.join('');
 }
 
+function guaranteesSection(f) {
+  const list = store.guaranteesFor(f.id);
+  const tied = list.filter(isOutstanding);
+  const total = tied.reduce((sum, g) => sum + (Number(g.amount) || 0), 0);
+  return `<section class="section">
+    <div class="section-head">
+      <h2 class="section-title">الضمانات</h2>
+      <button class="btn ghost btn-sm" type="button" id="addGuarantee">+ ضمان</button>
+    </div>
+    ${list.length ? `<div class="list-card">${list.map((g) => {
+      const ex = expiryInfo(g);
+      const st = statusInfo(g);
+      return `<button class="g-row" type="button" data-gid="${esc(g.id)}">
+        <div class="g-main">
+          <div class="g-type">${esc(typeLabel(g))}</div>
+          <div class="tiny muted">${esc(beneficiaryLabel(g))}${g.refNo ? ' · ' + esc(g.refNo) : ''}</div>
+          <div class="g-badges">
+            <span class="badge ${st.key === 'returned' ? 'ok' : 'brand'}">${esc(st.label)}</span>
+            ${ex.known ? (ex.expired ? `<span class="badge danger">منتهي</span>` : ex.warn ? `<span class="badge danger">ينتهي بعد ${ex.daysLeft} يوم</span>` : `<span class="badge">ينتهي ${esc(fmtDate(ex.expiryDate, false))}</span>`) : ''}
+          </div>
+        </div>
+        <div class="g-amount num">${esc(money(g.amount || 0, g.currency || 'EGP'))}</div>
+      </button>`;
+    }).join('')}</div>
+    <div class="footnote">${tied.length ? `المربوط على الملف: ${esc(money(total, tied[0].currency || 'EGP'))}` : 'كل الضمانات على الملف مرتجعة أو منتهية.'}</div>`
+    : `<div class="card card-pad small muted">مفيش ضمانات مرتبطة بالملف.</div>`}
+  </section>`;
+}
+
 function officeSection(f) {
   const list = Array.isArray(f.followups) ? [...f.followups].sort((a, b) => String(b.askedAt || '').localeCompare(String(a.askedAt || ''))) : [];
   const overdue = overdueFollowups(f).length;
@@ -260,6 +290,7 @@ export default function fileView({ param }) {
       <div class="footnote">اضغط على المستند لتأكيده بتاريخ اليوم، أو لفتح التاريخ والملاحظة.</div>
     </section>
 
+    ${guaranteesSection(f)}
     ${officeSection(f)}
     ${outstandingList(f)}
     ${invoiceSection(f)}
@@ -296,6 +327,11 @@ export default function fileView({ param }) {
       });
       root.querySelectorAll('[data-doc]').forEach((btn) => {
         btn.addEventListener('click', () => docTap(f.id, btn.dataset.doc));
+      });
+      const addG = root.querySelector('#addGuarantee');
+      if (addG) addG.addEventListener('click', () => guaranteeSheet(null, f.id));
+      root.querySelectorAll('[data-gid]').forEach((b) => {
+        b.addEventListener('click', () => guaranteeSheet(b.dataset.gid));
       });
       const addF = root.querySelector('#addFollow');
       if (addF) addF.addEventListener('click', () => followSheet(f.id, null));
