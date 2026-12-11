@@ -7,7 +7,7 @@ import { APP, PORTS, RELEASE_TYPES } from '../schema.js';
 import { groupTotals, statusLabel, stageInfo, distinctSuppliers, distinctOrigins, releaseLabel, isActive } from '../calc.js';
 import { esc, money, plain, fmtDate, todayISO, toast } from '../util.js';
 
-const F = { from: '', to: '', office: '', supplier: '', text: '', port: '', release: '', status: '', sort: 'total', line: '', fwd: '', groupBy: 'office' };
+const F = { from: '', to: '', office: '', supplier: '', text: '', port: '', release: '', status: '', sort: 'total', line: '', fwd: '', groupBy: 'office', showFilters: false };
 const GROUP_LABELS = { office: 'مكتب التخليص', line: 'الخط الملاحي', fwd: 'وكيل الشحن' };
 const GROUP_KEYS = { office: 'officeName', line: 'lineName', fwd: 'fwdName' };
 let openOffices = new Set();
@@ -62,6 +62,10 @@ function aggregate(files, keyField) {
 
 function options(list, value, label) {
   return `<option value="">${label}</option>` + list.map((v) => `<option value="${esc(v)}" ${value === v ? 'selected' : ''}>${esc(v)}</option>`).join('');
+}
+
+function activeFilters() {
+  return ['from', 'to', 'office', 'supplier', 'text', 'port', 'release', 'status', 'line', 'fwd'].filter((k) => F[k]).length;
 }
 
 function csvCell(v) {
@@ -150,9 +154,11 @@ export default function reports() {
     </div>
 
     <section class="section noprint">
-      <div class="section-head"><h2 class="section-title">التصفية</h2>
-        <button class="section-link" type="button" id="clearFilters">مسح</button></div>
-      <div class="filters">
+      <div class="section-head">
+        <button class="filter-toggle" type="button" id="toggleFilters">تصفية ${F.showFilters ? '▲' : '▾'}${activeFilters() ? ' · ' + activeFilters() + ' مفعّل' : ''}</button>
+        ${F.showFilters ? `<button class="section-link" type="button" id="clearFilters">مسح</button>` : ''}
+      </div>
+      <div class="filters" ${F.showFilters ? '' : 'hidden'}>
         <div class="filter-row">
           <div class="field"><label class="field-label">من تاريخ</label>
             <input class="input" type="date" id="rFrom" value="${esc(F.from)}"></div>
@@ -250,8 +256,10 @@ export default function reports() {
       bind('#rLine', 'line'); bind('#rFwd', 'fwd');
       bind('#rStatus', 'status'); bind('#rSort', 'sort');
       bind('#rText', 'text', 'input');
-      root.querySelector('#clearFilters').addEventListener('click', () => {
-        Object.keys(F).forEach((k) => { F[k] = k === 'sort' ? 'total' : ''; });
+      root.querySelector('#toggleFilters').addEventListener('click', () => { F.showFilters = !F.showFilters; rerender(); });
+      const cf = root.querySelector('#clearFilters');
+      if (cf) cf.addEventListener('click', () => {
+        Object.keys(F).forEach((k) => { if (k !== 'showFilters' && k !== 'groupBy') F[k] = k === 'sort' ? 'total' : ''; });
         rerender();
       });
       root.querySelectorAll('[data-group]').forEach((btn) => {
