@@ -1,0 +1,137 @@
+/* ============================================================
+   الرئيسية — ما يحتاج انتباه الآن
+   ============================================================ */
+
+import * as store from '../store.js';
+import { issues, freeDaysInfo, stageInfo, missingDocs, statusLabel, isActive } from '../calc.js';
+import { esc, money } from '../util.js';
+import { APP } from '../schema.js';
+import { canPrompt, isStandalone, promptInstall, isIOS } from '../install.js';
+
+function alertRow(item) {
+  const f = item.file;
+  const cls = item.sev === 0 ? 'sev0' : item.sev === 1 ? 'sev1' : 'sev2';
+  const when = f.arrivalDate ? esc(f.port || '') : '';
+  return `
+    <button class="alert ${cls}" type="button" data-go="#/file/${esc(f.id)}">
+      <div class="alert-main">
+        <div class="alert-title">${esc(item.label)}</div>
+        <div class="alert-sub">${esc(f.fileNo || 'بدون رقم')} · ${esc(f.client || 'بدون عميل')}${when ? ' · ' + when : ''}</div>
+        <div class="alert-sub">${esc(item.detail)}</div>
+      </div>
+      <span class="alert-end">فتح ›</span>
+    </button>`;
+}
+
+export default function home() {
+  const files = store.state.files;
+  const active = files.filter(isActive);
+  const all = [];
+  for (const f of active) for (const i of issues(f)) all.push({ ...i, file: f });
+  all.sort((a, b) => a.sev - b.sev);
+
+  const critical = active.filter((f) => {
+    const fd = freeDaysInfo(f);
+    return fd.known && fd.daysLeft <= APP.warnDays;
+  }).length;
+  const missing = active.filter((f) => missingDocs(f).length > 0).length;
+  const stuck = active.filter((f) => stageInfo(f).stuck || f.onHold).length;
+  const costs = files.reduce((sum, f) => {
+    return sum + ['duty', 'vat', 'groundRent', 'clearanceFee', 'portFees', 'transport', 'otherCost']
+      .reduce((s, k) => s + (Number(f[k]) || 0), 0);
+  }, 0);
+
+  const recent = store.sorted().slice(0, 5);
+
+  const html = `
+  <div class="wrap">
+    ${canPrompt() && !isStandalone() ? `<button class="alert sev2" type="button" id="installBtn" style="align-items:center">
+      <div class="alert-main"><div class="alert-title">ثبّت التطبيق على الشاشة الرئيسية</div>
+      <div class="alert-sub">يشتغل بدون إنترنت، وبياناتك محفوظة على الجهاز</div></div>
+      <span class="alert-end">تثبيت ›</span></button>` : ''}
+
+    <section class="section">
+      <div class="section-head">
+        <h2 class="section-title">يحتاج انتباهك الآن</h2>
+        ${all.length ? `<a class="section-link" href="#/files">كل الملفات</a>` : ''}
+      </div>
+      ${all.length ? all.slice(0, 8).map(alertRow).join('') : `
+        <div class="card card-pad empty">
+          <div class="empty-title">مفيش حاجة متأخرة</div>
+          <div class="small">${active.length ? 'كل الملفات المفتوحة تحت السيطرة' : 'ابدأ بإضافة أول ملف جمركي'}</div>
+          ${active.length ? '' : '<a class="btn primary" href="#/new">ملف جديد</a>'}
+        </div>`}
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2 class="section-title">نظرة سريعة</h2></div>
+      <div class="stat-grid">
+        <div class="stat"><div class="stat-label">ملفات مفتوحة</div><div class="stat-value">${active.length}</div></div>
+        <div class="stat"><div class="stat-label">٣ أيام أو أقل</div><div class="stat-value ${critical ? 'danger' : ''}">${critical}</div></div>
+        <div class="stat"><div class="stat-label">وثائق ناقصة</div><div class="stat-value ${missing ? 'warn' : ''}">${missing}</div></div>
+        <div class="stat"><div class="stat-label">متوقف</div><div class="stat-value ${stuck ? 'warn' : ''}">${stuck}</div></div>
+      </div>
+      <div class="card card-pad" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center">
+        <div><div class="stat-label">إجمالي التكاليف المسجلة</div>
+        <div class="strong num" style="font-size:16px">${esc(money(costs, APP.currency))}</div></div>
+        <a class="btn ghost btn-sm" href="#/files">التفاصيل</a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2 class="section-title">أحدث الملفات</h2>
+        <a class="section-link" href="#/files">الكل</a>
+      </div>
+      ${recent.length ? recent.map(fileRow).join('') : `<div class="card card-pad small muted">لسه مفيش ملفات.</div>`}
+    </section>
+  </div>`;
+
+  return {
+    title: 'تخليص',
+    actions: [{ label: 'ملف جديد', icon: 'plus', onClick: () => (location.hash = '#/new') }],
+    html,
+    mount(root) {
+      root.querySelectorAll('[data-go]').forEach((el) => {
+        el.addEventListener('click', () => (location.hash = el.dataset.go));
+      });
+      const ib = root.querySelector('#installBtn');
+      if (ib) ib.addEventListener('click', async () => {
+        const ok = await promptInstall();
+        if (ok) location.reload();
+      });
+    },
+  };
+}
+
+export function fileRow(f) {
+  const fd = freeDaysInfo(f);
+  const st = stageInfo(f);
+  const label = statusLabel(f);
+  const daysBadge = fd.known
+    ? fd.daysLeft < 0
+      ? `<span class="badge danger">تأخير ${fd.late} يوم</span>`
+      : fd.daysLeft <= APP.warnDays
+        ? `<span class="badge warn">متبقي ${fd.daysLeft} يوم</span>`
+        : `<span class="badge">${fd.daysLeft} يوم متاح</span>`
+    : '';
+  const miss = missingDocs(f).length;
+  return `
+  <a class="file-row" href="#/file/${esc(f.id)}">
+    <div class="file-top">
+      <span class="file-no">${esc(f.fileNo || 'بدون رقم')}</span>
+      <span class="badge ${label.key === 'done' ? 'ok' : label.key === 'hold' ? 'danger' : 'brand'}">${esc(label.label)}</span>
+      <span style="margin-inline-start:auto" class="tiny muted">${esc(f.port || '')}</span>
+    </div>
+    <div class="file-client">${esc(f.client || 'بدون عميل')}${f.goodsDesc ? ' · ' + esc(f.goodsDesc) : ''}</div>
+    <div class="file-meta">
+      ${daysBadge}
+      ${miss ? `<span class="badge warn">${miss} مستند ناقص</span>` : `<span class="badge ok">المستندات كاملة</span>`}
+      ${st.stuck ? `<span class="badge danger">متوقف ${st.sinceCurrent} يوم</span>` : ''}
+    </div>
+    <div class="file-progress">
+      <div class="progress ${st.done ? 'done' : ''}"><i style="width:${st.progress}%"></i></div>
+      <div class="tiny muted" style="margin-top:4px">${st.current ? esc(st.current.label) : 'لم تبدأ المراحل'} · ${st.progress}%</div>
+    </div>
+  </a>`;
+}

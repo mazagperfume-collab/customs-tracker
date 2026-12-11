@@ -1,0 +1,221 @@
+/* ============================================================
+   الحالة + عمليات الحفظ والنسخ الاحتياطي
+   ============================================================ */
+
+import * as db from './db.js';
+import { uid, todayISO } from './util.js';
+import { emptyShipment, DOCS, STAGES, GROUPS, APP } from './schema.js';
+
+export const state = { files: [], ready: false, error: '' };
+
+const listeners = new Set();
+
+export function subscribe(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+function emit() {
+  listeners.forEach((fn) => fn());
+}
+
+function normalize(raw) {
+  const base = emptyShipment();
+  const s = { ...base, ...raw };
+  s.docs = { ...base.docs };
+  if (raw && raw.docs) {
+    for (const d of DOCS) s.docs[d.key] = { done: false, date: '', note: '', ...(raw.docs[d.key] || {}) };
+  }
+  s.stages = { ...base.stages };
+  if (raw && raw.stages) for (const st of STAGES) s.stages[st.key] = raw.stages[st.key] || '';
+  for (const g of GROUPS) {
+    for (const f of g.fields) {
+      if (s[f.key] === undefined || s[f.key] === null) s[f.key] = f.def !== undefined ? f.def : '';
+    }
+  }
+  return s;
+}
+
+export async function init() {
+  try {
+    if (!db.isSupported()) throw new Error('no-indexeddb');
+    const rows = await db.all();
+    state.files = rows.map(normalize);
+    state.ready = true;
+  } catch (err) {
+    state.error = err && err.message ? err.message : 'storage';
+    state.ready = true;
+  }
+  emit();
+}
+
+export function byId(id) {
+  return state.files.find((f) => f.id === id) || null;
+}
+
+export async function save(data) {
+  const now = new Date().toISOString();
+  const item = normalize(data);
+  if (!item.id) {
+    item.id = uid();
+    item.createdAt = now;
+  }
+  item.updatedAt = now;
+  const i = state.files.findIndex((f) => f.id === item.id);
+  if (i >= 0) state.files[i] = item;
+  else state.files.unshift(item);
+  await db.put(item);
+  emit();
+  return item;
+}
+
+export async function remove(id) {
+  state.files = state.files.filter((f) => f.id !== id);
+  await db.del(id);
+  emit();
+}
+
+export async function removeAll() {
+  state.files = [];
+  await db.clear();
+  emit();
+}
+
+export function sorted() {
+  return [...state.files].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+}
+
+/* ---------- نسخ احتياطي ---------- */
+export function exportPayload() {
+  return {
+    app: 'takhlees',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    files: state.files,
+  };
+}
+
+export function exportFileName() {
+  return `takhlees-backup-${todayISO()}.json`;
+}
+
+export async function importPayload(payload) {
+  if (!payload || !Array.isArray(payload.files)) throw new Error('bad-file');
+  const items = payload.files.map((f) => {
+    const s = normalize(f);
+    if (!s.id) s.id = uid();
+    return s;
+  });
+  for (const item of items) {
+    const i = state.files.findIndex((f) => f.id === item.id);
+    if (i >= 0) state.files[i] = item;
+    else state.files.unshift(item);
+    await db.put(item);
+  }
+  emit();
+  return items.length;
+}
+
+/* ---------- ملفات تجريبية ---------- */
+export async function seedDemo() {
+  const today = new Date();
+  const back = (n) => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const a = emptyShipment();
+  Object.assign(a, {
+    fileNo: '2026/145',
+    acidNo: '20261234567890123',
+    client: 'شركة النيل للتجارة',
+    supplier: 'Shenzhen Sunlight Co.',
+    originCountry: 'الصين',
+    port: 'الإسكندرية',
+    customsOffice: 'الإسكندرية',
+    arrivalDate: back(5),
+    freeDays: 7,
+    blNo: 'MAEU7741209',
+    blType: 'بوليصة بحرية B/L',
+    mode: 'حاوية كاملة FCL',
+    vessel: 'MAERSK SEALAND',
+    goodsDesc: 'أدوات منزلية بلاستيكية',
+    hsCode: '3924.10.00',
+    invoiceValue: 24500,
+    currency: 'USD',
+    freight: 1800,
+    insurance: 120,
+    duty: 61250,
+    vat: 42875,
+    clearanceFee: 9500,
+    portFees: 4300,
+    transport: 6500,
+  });
+  a.stages.docs = back(12);
+  a.stages.acid = back(10);
+  a.stages.manifest = back(6);
+  a.stages.declaration = back(3);
+  for (const k of ['invoice', 'packing', 'bl', 'origin', 'acid', 'manifest', 'arrival', 'importerDocs', 'authorization']) {
+    a.docs[k] = { done: true, date: back(6), note: '' };
+  }
+
+  const b = emptyShipment();
+  Object.assign(b, {
+    fileNo: '2026/146',
+    client: 'مصنع الدلتا للأغذية',
+    supplier: 'Bunge Asia Pte',
+    originCountry: 'ماليزيا',
+    port: 'الدخيلة',
+    customsOffice: 'الدخيلة',
+    arrivalDate: back(1),
+    freeDays: 5,
+    blNo: 'COSU8820014',
+    mode: 'حاوية كاملة FCL',
+    goodsDesc: 'زيت نخيل خام',
+    hsCode: '1511.10.00',
+    invoiceValue: 88000,
+    currency: 'USD',
+    freight: 3400,
+    insurance: 400,
+    clearanceFee: 12000,
+  });
+  b.stages.docs = back(8);
+  b.stages.acid = back(7);
+  for (const k of ['invoice', 'packing', 'bl', 'origin', 'acid', 'health']) b.docs[k] = { done: true, date: back(7), note: '' };
+
+  const c = emptyShipment();
+  Object.assign(c, {
+    fileNo: '2026/147',
+    client: 'الشركة المصرية للأدوية',
+    supplier: 'Novartis Pharma AG',
+    originCountry: 'سويسرا',
+    port: 'مطار القاهرة',
+    customsOffice: 'مطار القاهرة',
+    arrivalDate: back(2),
+    freeDays: 3,
+    blNo: '020-44118822',
+    blType: 'بوليصة جوية AWB',
+    mode: 'شحنة جوية',
+    goodsDesc: 'أمبولات دوائية',
+    hsCode: '3004.90.00',
+    invoiceValue: 15600,
+    currency: 'EUR',
+    freight: 900,
+    insurance: 90,
+    duty: 0,
+    clearanceFee: 7000,
+  });
+  c.stages.docs = back(9);
+  c.stages.acid = back(8);
+  c.stages.manifest = back(4);
+  c.stages.declaration = back(9);
+  c.onHold = true;
+  c.holdReason = 'في انتظار موافقة وزارة الصحة';
+  for (const k of ['invoice', 'packing', 'bl', 'acid', 'arrival']) c.docs[k] = { done: true, date: back(4), note: '' };
+
+  for (const s of [a, b, c]) {
+    await save(s);
+  }
+  return 3;
+}
+
+export const APP_NAME = APP.name;

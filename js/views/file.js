@@ -1,0 +1,280 @@
+/* ============================================================
+   تفاصيل الملف: الأيام، المراحل، المستندات، البيانات، التكاليف
+   ============================================================ */
+
+import * as store from '../store.js';
+import { APP, STAGES, DOCS, GROUPS, COST_KEYS, fieldByKey } from '../schema.js';
+import { freeDaysInfo, stageInfo, missingDocs, docsDone, costsTotal, cifValue, statusLabel } from '../calc.js';
+import { esc, money, plain, fmtDate, todayISO, openSheet, closeSheet, toast, confirmSheet, parseISO } from '../util.js';
+
+function daysCard(f) {
+  const fd = freeDaysInfo(f);
+  if (!fd.known) {
+    return `<div class="days-card">
+      <div class="days-top"><span>الأيام في الميناء</span><span>غير محدد</span></div>
+      <div class="days-value"><span class="days-num">—</span></div>
+      <div class="days-sub">حدّد تاريخ الوصول والأيام المجانية لحساب المتبقي</div>
+    </div>`;
+  }
+  const cls = fd.daysLeft < 0 || fd.daysLeft <= APP.warnDays ? (fd.daysLeft < 0 ? 'crit' : 'warn') : 'ok';
+  const pct = Math.max(0, Math.min(100, (fd.used / fd.free) * 100));
+  const big = fd.daysLeft < 0 ? fd.late : fd.daysLeft;
+  const unit = fd.daysLeft < 0 ? 'يوم تأخير' : fd.daysLeft === 0 ? 'آخر يوم' : 'يوم متبقي';
+  return `<div class="days-card ${cls}">
+    <div class="days-top"><span>الأيام المجانية في ${esc(f.port || 'الميناء')}</span><span>${fd.free} يوم</span></div>
+    <div class="days-value"><span class="days-num">${big}</span><span class="days-unit">${unit}</span></div>
+    <div class="days-sub">${fd.daysLeft < 0
+      ? `الأرضيات شغالة من ${Math.abs(fd.daysLeft)} يوم — لازم إفراج فورًا`
+      : fd.daysLeft <= APP.warnDays
+        ? `تحذير: باقي ${fd.daysLeft} يوم وتبدأ الأرضيات`
+        : `بدأت ${fd.used} يوم من أصل ${fd.free}`}</div>
+    <div class="days-bar"><i style="width:${pct}%"></i></div>
+  </div>`;
+}
+
+function stageList(f) {
+  const st = stageInfo(f);
+  return `<div class="list-card stage-list">${STAGES.map((s, i) => {
+    const date = f.stages[s.key] || '';
+    const done = !!date;
+    const isCurrent = st.idx === i;
+    const late = isCurrent && st.stuck;
+    return `<button class="stage ${done ? 'done' : ''} ${isCurrent ? 'current' : ''} ${late ? 'overdue' : ''}" type="button" data-stage="${s.key}">
+      <span class="stage-dot">${done ? '<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>' : i + 1}</span>
+      <span class="stage-main">
+        <span class="stage-label">${esc(s.label)}</span>
+        <span class="stage-date">${done ? esc(fmtDate(date)) : (isCurrent ? 'المرحلة الحالية' : 'لسه')}${late ? ` · متوقف ${st.sinceCurrent} يوم` : ''}</span>
+      </span>
+    </button>`;
+  }).join('')}</div>`;
+}
+
+function docList(f) {
+  return `<div class="list-card">${DOCS.map((d) => {
+    const row = f.docs[d.key] || {};
+    return `<button class="doc-row ${row.done ? 'done' : ''}" type="button" data-doc="${d.key}">
+      <span class="check"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+      <span class="doc-main">
+        <span class="doc-label">${esc(d.label)}</span>
+        <span class="doc-hint">${esc(d.hint || '')}</span>
+      </span>
+      <span class="doc-date ${row.date ? 'set' : ''}">${row.date ? esc(fmtDate(row.date, false)) : '—'}</span>
+    </button>`;
+  }).join('')}</div>`;
+}
+
+function fmtVal(field, v) {
+  if (v === '' || v === null || v === undefined) return '';
+  if (field.type === 'date') return fmtDate(v);
+  if (field.type === 'number') return `${plain(v)}${field.unit ? ' ' + field.unit : ''}`;
+  return String(v);
+}
+
+function dataSections(f) {
+  const out = [];
+  for (const g of GROUPS) {
+    if (g.key === 'costs' || g.key === 'notes') continue;
+    const rows = [];
+    for (const fld of g.fields) {
+      const v = f[fld.key];
+      if (v === '' || v === null || v === undefined) continue;
+      const isNum = fld.type === 'number' && ['invoiceValue', 'freight', 'insurance'].includes(fld.key);
+      const text = isNum ? money(v, f.currency || '') : fmtVal(fld, v);
+      rows.push(`<div class="kv-row"><div class="kv-k">${esc(fld.label)}</div><div class="kv-v ${isNum ? 'mono' : ''}">${esc(text)}</div></div>`);
+    }
+    if (g.key === 'goods' && (Number(f.invoiceValue) || Number(f.freight) || Number(f.insurance))) {
+      rows.push(`<div class="kv-row"><div class="kv-k">القيمة التقديرية CIF</div><div class="kv-v mono">${esc(money(cifValue(f), f.currency || ''))}</div></div>`);
+    }
+    if (rows.length) {
+      out.push(`<section class="section">
+        <div class="section-head"><h2 class="section-title">${esc(g.label)}</h2></div>
+        <div class="list-card kv">${rows.join('')}</div>
+      </section>`);
+    }
+  }
+  return out.join('');
+}
+
+function costsCard(f) {
+  const rows = COST_KEYS.map((k) => {
+    const fld = fieldByKey(k);
+    return `<div class="cost-row"><span class="k">${esc(fld ? fld.label : k)}</span><span class="v">${esc(plain(f[k]))}</span></div>`;
+  }).join('');
+  return `<div class="list-card">
+    ${rows}
+    <div class="cost-total"><span>الإجمالي</span><span class="v">${esc(money(costsTotal(f), APP.currency))}</span></div>
+  </div>
+  <div class="footnote">${f.costsPaid ? 'التكاليف محصلة من العميل.' : 'التكاليف لسه غير محصلة.'}</div>`;
+}
+
+export default function fileView({ param }) {
+  const f = store.byId(param);
+  if (!f) {
+    return {
+      title: 'ملف غير موجود',
+      html: `<div class="wrap"><div class="empty"><div class="empty-title">الملف مش موجود</div>
+        <a class="btn primary" href="#/files">رجوع للملفات</a></div></div>`,
+    };
+  }
+  const st = stageInfo(f);
+  const label = statusLabel(f);
+  const miss = missingDocs(f);
+  const done = docsDone(f);
+
+  const html = `
+  <div class="wrap">
+    <div class="card card-pad" style="margin-bottom:10px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <div style="flex:1;min-width:0">
+          <div class="file-no" style="font-size:18px">${esc(f.fileNo || 'بدون رقم')}</div>
+          <div class="small muted">${esc(f.client || 'بدون عميل')}${f.supplier ? ' · ' + esc(f.supplier) : ''}</div>
+        </div>
+        <span class="badge ${label.key === 'done' ? 'ok' : label.key === 'hold' ? 'danger' : 'brand'}">${esc(label.label)}</span>
+      </div>
+      ${f.onHold && f.holdReason ? `<div class="badge danger" style="margin-top:8px">${esc(f.holdReason)}</div>` : ''}
+    </div>
+
+    ${daysCard(f)}
+
+    <section class="section" style="margin-top:14px">
+      <div class="section-head"><h2 class="section-title">المراحل</h2><span class="tiny muted">${st.progress}%</span></div>
+      ${stageList(f)}
+      <div class="footnote">اضغط على أي مرحلة لتسجيل تاريخها أو تعديله.</div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2 class="section-title">المستندات</h2><span class="tiny ${miss.length ? 'muted' : ''}">${done}/${DOCS.length}</span></div>
+      ${miss.length ? `<div class="badge warn" style="margin-bottom:8px">ناقص: ${miss.slice(0, 3).map((d) => esc(d.label)).join(' · ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}</div>` : `<div class="badge ok" style="margin-bottom:8px">كل المستندات مكتملة</div>`}
+      ${docList(f)}
+      <div class="footnote">اضغط على المستند لتأكيده بتاريخ اليوم، أو لفتح التاريخ والملاحظة.</div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2 class="section-title">التكاليف</h2><a class="section-link" href="#/edit/${esc(f.id)}">تعديل</a></div>
+      ${costsCard(f)}
+    </section>
+
+    ${dataSections(f)}
+
+    ${f.notes ? `<section class="section">
+      <div class="section-head"><h2 class="section-title">ملاحظات</h2></div>
+      <div class="list-card card-pad" style="white-space:pre-wrap;font-size:13px">${esc(f.notes)}</div>
+    </section>` : ''}
+
+    <section class="section">
+      <div class="btn-row">
+        <a class="btn primary" href="#/edit/${esc(f.id)}">تعديل الملف</a>
+        <button class="btn ghost" type="button" id="delBtn">حذف</button>
+      </div>
+    </section>
+  </div>`;
+
+  return {
+    title: f.fileNo || 'ملف',
+    actions: [{ label: 'تعديل', icon: 'edit', onClick: () => (location.hash = `#/edit/${f.id}`) }],
+    html,
+    mount(root) {
+      root.querySelectorAll('[data-stage]').forEach((btn) => {
+        btn.addEventListener('click', () => stageSheet(f.id, btn.dataset.stage));
+      });
+      root.querySelectorAll('[data-doc]').forEach((btn) => {
+        btn.addEventListener('click', () => docTap(f.id, btn.dataset.doc));
+      });
+      const del = root.querySelector('#delBtn');
+      del.addEventListener('click', async () => {
+        const ok = await confirmSheet(`حذف الملف ${f.fileNo || ''}؟ لا يمكن الرجوع.`, 'حذف');
+        if (ok) {
+          await store.remove(f.id);
+          toast('تم حذف الملف');
+          location.hash = '#/files';
+        }
+      });
+    },
+  };
+}
+
+/* ---------- تسجيل تاريخ مرحلة ---------- */
+function stageSheet(fileId, stageKey) {
+  const f = store.byId(fileId);
+  const stage = STAGES.find((s) => s.key === stageKey);
+  const current = f.stages[stageKey] || '';
+  const body = `
+    <div class="field">
+      <label class="field-label" for="stageDate">تاريخ ${esc(stage.label)}</label>
+      <input class="input" type="date" id="stageDate" value="${esc(current || todayISO())}">
+    </div>
+    <div class="small muted">سجّل التاريخ لما المرحلة تتحقق فعلاً. مسح التاريخ يرجّع المرحلة لغير مكتملة.</div>`;
+  openSheet({
+    title: stage.label,
+    body,
+    actions: [
+      current ? {
+        label: 'مسح التاريخ', kind: 'ghost', onClick: async () => {
+          const s = store.byId(fileId);
+          s.stages[stageKey] = '';
+          await store.save(s);
+          toast('تم مسح التاريخ');
+        },
+      } : { label: 'إلغاء', kind: 'ghost', onClick: () => {} },
+      {
+        label: 'حفظ', kind: 'primary', onClick: (wrap) => {
+          const v = wrap.querySelector('#stageDate').value;
+          const s = store.byId(fileId);
+          s.stages[stageKey] = v;
+          store.save(s);
+          toast('تم تسجيل ' + stage.short);
+        },
+      },
+    ],
+  });
+}
+
+/* ---------- المستندات ---------- */
+function docTap(fileId, docKey) {
+  const f = store.byId(fileId);
+  const doc = DOCS.find((d) => d.key === docKey);
+  const row = f.docs[docKey] || { done: false, date: '', note: '' };
+  if (!row.done) {
+    const s = store.byId(fileId);
+    s.docs[docKey] = { ...row, done: true, date: todayISO() };
+    store.save(s);
+    toast(`تم تأكيد: ${doc.label}`);
+    return;
+  }
+  const body = `
+    <div class="field">
+      <label class="field-label" for="docDate">تاريخ الاستلام</label>
+      <input class="input" type="date" id="docDate" value="${esc(row.date || todayISO())}">
+    </div>
+    <div class="field">
+      <label class="field-label" for="docNote">ملاحظة</label>
+      <input class="input" type="text" id="docNote" value="${esc(row.note || '')}" placeholder="رقم المستند، الجهة، أي ملاحظة">
+    </div>
+    <div class="small muted">${esc(doc.hint || '')}</div>`;
+  openSheet({
+    title: doc.label,
+    body,
+    actions: [
+      {
+        label: 'إلغاء التأكيد', kind: 'ghost', onClick: () => {
+          const s = store.byId(fileId);
+          s.docs[docKey] = { done: false, date: '', note: row.note || '' };
+          store.save(s);
+          toast('تم إلغاء التأكيد');
+        },
+      },
+      {
+        label: 'حفظ', kind: 'primary', onClick: (wrap) => {
+          const s = store.byId(fileId);
+          s.docs[docKey] = {
+            done: true,
+            date: wrap.querySelector('#docDate').value,
+            note: wrap.querySelector('#docNote').value.trim(),
+          };
+          store.save(s);
+          toast('تم الحفظ');
+        },
+      },
+    ],
+  });
+}
