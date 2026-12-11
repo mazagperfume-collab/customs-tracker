@@ -16,7 +16,7 @@ function alertRow(item) {
     <button class="alert ${cls}" type="button" data-go="#/file/${esc(f.id)}">
       <div class="alert-main">
         <div class="alert-title">${esc(item.label)}</div>
-        <div class="alert-sub">${esc(f.fileNo || 'بدون رقم')} · ${esc(f.supplier || 'بدون مورد')}${f.officeName ? ' · ' + esc(f.officeName) : ''}</div>
+        <div class="alert-sub ellipsis">${esc(f.fileNo || 'بدون رقم')} · ${esc(f.supplier || 'بدون مورد')}</div>
         <div class="alert-sub">${esc(item.detail)}</div>
       </div>
       <span class="alert-end">فتح ›</span>

@@ -209,7 +209,7 @@ export function issues(s) {
       kind: 'followup',
       sev: 1,
       label: `مكتب التخليص متأخر ${late > 0 ? daysPhrase(late) : ''}`.trim(),
-      detail: `${s.officeName || 'المكتب'}: ${f0.asked || 'سؤال بانتظار رد'}`,
+      detail: f0.asked || 'سؤال بانتظار رد',
     });
   } else if (openFollowups(s).length) {
     const f0 = openFollowups(s)[0];
@@ -217,7 +217,7 @@ export function issues(s) {
       kind: 'followup',
       sev: 2,
       label: 'بانتظار رد مكتب التخليص',
-      detail: `${s.officeName || 'المكتب'}: ${f0.asked || 'سؤال مفتوح'}`,
+      detail: f0.asked || 'سؤال مفتوح',
     });
   }
   const open = outstandingOpen(s);

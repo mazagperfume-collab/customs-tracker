@@ -330,10 +330,10 @@ export async function seedDemo() {
   c.stages.manifest = back(4);
   c.stages.declaration = back(2);
   c.onHold = true;
-  c.holdReason = 'في انتظار موافقة وزارة الصحة';
+  c.holdReason = 'في انتظار موافقة الجهة الرقابية';
   for (const k of ['invoice', 'packing', 'bl', 'acid', 'arrival']) c.docs[k] = { done: true, date: back(4), note: '' };
   c.followups = [
-    { id: 'f4', asked: 'موافقة وزارة الصحة وصلت ولا لسه؟', askedAt: back(3), chaseDate: back(2), answer: '', answeredAt: '', state: 'waiting' },
+    { id: 'f4', asked: 'موافقة الجهة الرقابية وصلت ولا لسه؟', askedAt: back(3), chaseDate: back(2), answer: '', answeredAt: '', state: 'waiting' },
   ];
   c.outstanding = [{ id: 'o2', text: 'موافقة الجهة الرقابية على الأصناف', done: false }, { id: 'o3', text: 'سداد فرق التثمين', done: true }];
 
