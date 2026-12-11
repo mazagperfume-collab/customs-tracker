@@ -31,7 +31,12 @@ export const PORTS = [
 export const CURRENCIES = ['USD', 'EUR', 'EGP', 'GBP', 'AED', 'SAR', 'CNY'];
 
 /* وحدات مقترحة فقط — الوحدة نص حر */
-export const UOMS = ['كيلو', 'لتر', 'طن', 'عبوة', 'كرتونة', 'قطعة', 'برميل', 'متر', 'لفة', 'كيس', 'بالة'];
+export const UOMS = ['كيلو', 'شكارة', 'لفّة', 'متر', 'قطعة', 'طن', 'عبوة', 'برميل'];
+
+/* اقتراحات أصناف المواسير والوصلات — كلها نص حر */
+export const MATERIALS = ['PVC', 'PPR', 'CPVC', 'PE', 'PPH', 'Micro duct'];
+export const MATERIAL_FORMS = ['حبيبات', 'راتنج', 'مواسير', 'وصلات', 'أكسسوارات'];
+export const PACK_TYPES = ['شكارة 25 كجم', 'شكارة 20 كجم', 'باكيت', 'لفّة', 'بالة', 'كرتونة'];
 
 export const FOLLOWUP_STATES = [
   { key: 'waiting', label: 'بانتظار رد المكتب' },

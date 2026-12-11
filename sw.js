@@ -3,7 +3,7 @@
    عند نشر تحديث: غيّر CACHE_VERSION
    ============================================================ */
 
-const CACHE_VERSION = 'takhlees-v12';
+const CACHE_VERSION = 'takhlees-v13';
 
 const ASSETS = [
   './',

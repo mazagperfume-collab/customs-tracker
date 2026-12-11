@@ -96,6 +96,16 @@ export function hasInvoiceLines(s) {
   return Array.isArray(s.invoiceLines) && s.invoiceLines.length > 0;
 }
 
+export function invoiceWeight(s) {
+  const lines = Array.isArray(s.invoiceLines) ? s.invoiceLines : [];
+  return lines.reduce((sum, l) => sum + num(l.weight), 0);
+}
+
+export function invoicePackages(s) {
+  const lines = Array.isArray(s.invoiceLines) ? s.invoiceLines : [];
+  return lines.reduce((sum, l) => sum + num(l.packages), 0);
+}
+
 export function invoiceTotal(s) {
   return hasInvoiceLines(s) ? invoiceLinesTotal(s) : num(s.invoiceValue);
 }

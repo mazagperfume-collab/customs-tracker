@@ -70,6 +70,14 @@ function normalizeLine(l) {
     code: l.code || '',
     cat: l.cat || '',
     origin: l.origin || '',
+    material: l.material || '',
+    form: l.form || '',
+    size: l.size || '',
+    pn: l.pn || '',
+    spec: l.spec || '',
+    weight: l.weight === '' || l.weight === undefined ? '' : num(l.weight),
+    packages: l.packages === '' || l.packages === undefined ? '' : num(l.packages),
+    packType: l.packType || '',
   };
 }
 
@@ -248,8 +256,9 @@ export async function seedDemo() {
   });
   a.costs = costs({ duty: 61250, tableTax: 4800, vat: 42875, devFee: 6125, customsServices: 1200, inspectionFee: 750, groundRent: 3400, portFees: 4300, handling: 2800, transport: 6500, clearanceFee: 9500, bankFees: 1500 });
   a.invoiceLines = [
-    { id: 'l1', desc: 'خام بولي بروبيلين', code: 'PP-1102', cat: 'خامات بلاستيك', qty: 500, unit: 38, uom: 'كيلو', currency: 'USD', hs: '3902.10.00', origin: 'ألمانيا' },
-    { id: 'l2', desc: 'مادة مالئة', code: 'FL-2210', cat: 'مواد مساعدة', qty: 200, unit: 12.5, uom: 'لتر', currency: 'USD', hs: '2836.50.00', origin: 'ألمانيا' },
+    { id: 'l1', desc: 'حبيبات PVC', material: 'PVC', form: 'حبيبات', spec: 'درجة أنابيب K67', qty: 20000, uom: 'كيلو', unit: 0.95, currency: 'USD', hs: '3904.10.00', origin: 'الصين', weight: 20000, packages: 800, packType: 'شكارة 25 كجم' },
+    { id: 'l2', desc: 'مواسير PPR', material: 'PPR', form: 'مواسير', size: '25', pn: 'PN20', qty: 1200, uom: 'متر', unit: 1.4, currency: 'USD', hs: '3917.22.00', origin: 'تركيا', weight: 2100, packages: 40, packType: 'لفّة' },
+    { id: 'l3', desc: 'وصلات CPVC', material: 'CPVC', form: 'وصلات', size: '32', pn: 'PN16', qty: 3000, uom: 'قطعة', unit: 0.55, currency: 'USD', hs: '3917.40.00', origin: 'الهند', weight: 450, packages: 30, packType: 'كرتونة' },
   ];
   a.stages.docs = back(12);
   a.stages.acid = back(10);
@@ -292,7 +301,7 @@ export async function seedDemo() {
     dutyPayer: 'على الشركة',
   });
   b.costs = costs({ clearanceFee: 12000 });
-  b.invoiceLines = [{ id: 'l3', desc: 'مادة خام صناعية', code: 'RM-3301', cat: 'خامات', qty: 20, unit: 4400, uom: 'طن', currency: 'USD', hs: '1511.10.00', origin: 'ماليزيا' }];
+  b.invoiceLines = [{ id: 'l4', desc: 'حبيبات PE', material: 'PE', form: 'حبيبات', spec: 'HDPE درجة حقن', qty: 24000, uom: 'كيلو', unit: 1.05, currency: 'USD', hs: '3901.20.00', origin: 'السعودية', weight: 24000, packages: 960, packType: 'شكارة 25 كجم' }];
   b.stages.docs = back(8);
   b.stages.acid = back(7);
   for (const k of ['invoice', 'packing', 'bl', 'origin', 'acid', 'health']) b.docs[k] = { done: true, date: back(7), note: '' };
@@ -324,7 +333,7 @@ export async function seedDemo() {
     freight: 900,
   });
   c.costs = costs({ clearanceFee: 7000, fineDeclaration: 2500 });
-  c.invoiceLines = [{ id: 'l4', desc: 'عبوات تغليف', code: 'PK-5010', cat: 'تعبئة', qty: 12000, unit: 1.3, uom: 'عبوة', currency: 'EUR', hs: '3923.30.00', origin: 'إيطاليا' }];
+  c.invoiceLines = [{ id: 'l5', desc: 'Micro duct', material: 'Micro duct', form: 'لفّة', size: '12', qty: 5000, uom: 'متر', unit: 0.32, currency: 'EUR', hs: '3917.39.00', origin: 'إيطاليا', weight: 320, packages: 25, packType: 'لفّة' }];
   c.stages.docs = back(9);
   c.stages.acid = back(8);
   c.stages.manifest = back(4);

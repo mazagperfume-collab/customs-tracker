@@ -6,7 +6,7 @@ import * as store from '../store.js';
 import { APP, STAGES, DOCS, GROUPS, COST_GROUPS, fieldByKey, CURRENCIES, FOLLOWUP_STATES } from '../schema.js';
 import {
   freeDaysInfo, stageInfo, missingDocs, docsDone, groupTotals, costsTotal, finesTotal, feesTotal,
-  cifValue, statusLabel, acidInfo, invoiceTotal, lineTotal, hasInvoiceLines, releaseLabel, costRows,
+  cifValue, statusLabel, acidInfo, invoiceTotal, lineTotal, hasInvoiceLines, releaseLabel, costRows, invoiceWeight, invoicePackages,
   openFollowups, overdueFollowups,
 } from '../calc.js';
 import { esc, money, plain, fmtDate, todayISO, openSheet, toast, confirmSheet, dayUnitLeft, dayUnitLate, daysPhrase, num, uid } from '../util.js';
@@ -97,11 +97,13 @@ function invoiceSection(f) {
         <div class="inv-line">
           <div class="inv-line-main">
             <div class="inv-line-desc">${esc(l.desc || 'صنف')}${l.code ? ` <span class="tiny muted">· ${esc(l.code)}</span>` : ''}</div>
-            <div class="tiny muted">${esc(plain(l.qty))} ${esc(l.uom || '')} × ${esc(plain(l.unit))}${l.currency ? ' ' + esc(l.currency) : ''}${l.hs ? ' · HS ' + esc(l.hs) : ''}${l.origin ? ' · ' + esc(l.origin) : ''}${l.cat ? ' · ' + esc(l.cat) : ''}</div>
+            <div class="tiny muted">${[l.material, l.form, l.size ? l.size + ' mm' : '', l.pn, l.spec].filter(Boolean).map((x) => esc(x)).join(' · ')}</div>
+            <div class="tiny muted">${esc(plain(l.qty))} ${esc(l.uom || '')} × ${esc(plain(l.unit))}${l.currency ? ' ' + esc(l.currency) : ''}${num(l.weight) ? ' · ' + esc(plain(l.weight)) + ' كجم' : ''}${num(l.packages) ? ' · ' + esc(plain(l.packages)) + ' ' + esc(l.packType || 'طرد') : ''}${l.hs ? ' · HS ' + esc(l.hs) : ''}${l.origin ? ' · ' + esc(l.origin) : ''}</div>
           </div>
           <div class="inv-line-total num">${esc(plain(lineTotal(l)))}</div>
         </div>`).join('')}
-      <div class="total-row"><span>إجمالي الفاتورة</span><span class="num">${esc(money(total, cur))}</span></div>
+      <div class="total-row"><span>إجمالي قيمة الأصناف</span><span class="num">${esc(money(total, cur))}</span></div>
+      ${invoiceWeight(f) || invoicePackages(f) ? `<div class="total-row sub"><span>إجمالي الوزن / الطرود من الأصناف</span><span class="num">${esc(plain(invoiceWeight(f)))} كجم · ${esc(plain(invoicePackages(f)))} طرد</span></div>` : ''}
       ${rate ? `<div class="total-row sub"><span>بالجنيه (سعر الصرف ${esc(plain(rate))})</span><span class="num">${esc(money(total * rate, APP.currency))}</span></div>` : ''}
     </div>
   </section>`;
