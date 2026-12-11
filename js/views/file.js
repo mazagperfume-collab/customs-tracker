@@ -21,7 +21,7 @@ function daysCard(f) {
   const big = fd.daysLeft < 0 ? fd.late : fd.daysLeft;
   const unit = fd.daysLeft < 0 ? dayUnitLate(fd.late) : fd.daysLeft === 0 ? 'آخر يوم مجاني' : dayUnitLeft(fd.daysLeft);
   return `<div class="days-card ${cls}">
-    <div class="days-top"><span>الأيام المجانية في ${esc(f.port || 'الميناء')}</span><span>${fd.free} يوم</span></div>
+    <div class="days-top"><span>الأيام المجانية في ${esc(f.port || 'الميناء')}</span><span>${daysPhrase(fd.free)}</span></div>
     <div class="days-value"><span class="days-num">${big}</span><span class="days-unit">${unit}</span></div>
     <div class="days-sub">${fd.daysLeft < 0
       ? `الأرضيات شغالة من ${daysPhrase(Math.abs(fd.daysLeft))} — لازم إفراج فورًا`

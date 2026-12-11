@@ -93,7 +93,7 @@ export function issues(s) {
   if (fd.known && fd.daysLeft < 0) {
     list.push({ kind: 'late', sev: 0, label: `تأخير ${daysPhrase(fd.late)}`, detail: `غرامة الأرضيات شغالة في ${s.port || 'الميناء'}` });
   } else if (fd.known && fd.daysLeft <= APP.warnDays) {
-    list.push({ kind: 'days', sev: 1, label: fd.daysLeft === 0 ? 'آخر يوم مجاني' : `متبقي ${daysPhrase(fd.daysLeft)}`, detail: `الأيام المجانية تخلص ${s.port || 'الميناء'}` });
+    list.push({ kind: 'days', sev: 1, label: fd.daysLeft === 0 ? 'آخر يوم مجاني' : `متبقي ${daysPhrase(fd.daysLeft)}`, detail: `الأيام المجانية تخلص في ${s.port || 'الميناء'}` });
   }
   const miss = missingDocs(s);
   if (miss.length && !st.done) {
