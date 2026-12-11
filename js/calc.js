@@ -104,7 +104,7 @@ export function issues(s) {
     list.push({ kind: 'acid', sev: 2, label: 'ACID قرب ينتهي', detail: `صلاحية ACID تنتهي بعد ${daysPhrase(Math.max(0, ai.daysLeft))}` });
   }
   if (st.stuck) {
-    list.push({ kind: 'stuck', sev: 2, label: `متوقف عند ${st.current.short}`, detail: `${daysPhrase(st.sinceCurrent)} بدون حركة` });
+    list.push({ kind: 'stuck', sev: 2, label: `متوقف عند مرحلة ${st.current.short}`, detail: `${daysPhrase(st.sinceCurrent)} بدون حركة` });
   }
   return list.sort((a, b) => a.sev - b.sev);
 }

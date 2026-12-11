@@ -214,7 +214,7 @@ export async function seedDemo() {
   c.stages.docs = back(9);
   c.stages.acid = back(8);
   c.stages.manifest = back(4);
-  c.stages.declaration = back(9);
+  c.stages.declaration = back(2);
   c.onHold = true;
   c.holdReason = 'في انتظار موافقة وزارة الصحة';
   for (const k of ['invoice', 'packing', 'bl', 'acid', 'arrival']) c.docs[k] = { done: true, date: back(4), note: '' };
