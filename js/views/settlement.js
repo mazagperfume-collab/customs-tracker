@@ -203,7 +203,7 @@ export default function settlementCase({ param }) {
 
   const certRows = (s.certificates || []).map((c) => {
     const m = (s.materials || []).find((x) => x.id === c.materialId);
-    const consumed = m ? consumedFor(c.qty, m.ratio, dir) : 0;
+    const consumed = m ? consumedFor(c.qty, m.ratio) : 0;
     return `<button class="g-row" type="button" data-c="${esc(c.id)}">
       <div class="g-main">
         <div class="g-type">${esc(c.no || 'شهادة')} ${c.product ? '· ' + esc(c.product) : ''}</div>
