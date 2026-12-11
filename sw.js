@@ -3,7 +3,7 @@
    عند نشر تحديث: غيّر CACHE_VERSION
    ============================================================ */
 
-const CACHE_VERSION = 'takhlees-v21';
+const CACHE_VERSION = 'takhlees-v22';
 
 const ASSETS = [
   './',
@@ -24,6 +24,7 @@ const ASSETS = [
   './js/views/reports.js',
   './js/views/guarantees.js',
   './js/views/settlements.js',
+  './js/views/settlement.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

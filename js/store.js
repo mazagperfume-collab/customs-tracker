@@ -147,6 +147,17 @@ function normalizeSettlement(raw) {
   s.refundAmount = s.refundAmount === '' || s.refundAmount === undefined ? '' : num(s.refundAmount);
   if (!SETTLEMENT_STATES.some((x) => x.key === s.state)) s.state = 'permit';
   s.outstanding = Array.isArray(s.outstanding) ? s.outstanding.map((o) => ({ id: o.id || uid(), text: o.text || '', done: !!o.done })) : [];
+  s.materials = Array.isArray(s.materials) ? s.materials.map((m) => ({
+    id: m.id || uid(), name: m.name || '', unit: m.unit || 'كيلو',
+    importedQty: m.importedQty === '' || m.importedQty === undefined ? '' : num(m.importedQty),
+    ratio: m.ratio === '' || m.ratio === undefined ? '' : num(m.ratio),
+  })) : [];
+  s.certificates = Array.isArray(s.certificates) ? s.certificates.map((c) => ({
+    id: c.id || uid(), no: c.no || '', date: c.date || '', product: c.product || '',
+    qty: c.qty === '' || c.qty === undefined ? '' : num(c.qty), unit: c.unit || '',
+    materialId: c.materialId || '',
+  })) : [];
+  if (s.ratioDirection !== 'divide') s.ratioDirection = 'multiply';
   return s;
 }
 
@@ -508,6 +519,7 @@ export async function seedDemo() {
   const temp = state.files.find((x) => x.fileNo === '2026/147');
   const g1 = state.guarantees.find((g) => g.refNo === 'LG-2026-4471');
   if (temp) {
+    const matId = 'mat-pvc';
     await saveSettlement({
       shipmentId: temp.id,
       permitNo: 'TP-2026-88',
@@ -515,6 +527,12 @@ export async function seedDemo() {
       durationDays: 60,
       guaranteeId: g1 ? g1.id : '',
       state: 'ready',
+      ratioDirection: 'multiply',
+      materials: [{ id: matId, name: 'PVC', unit: 'كيلو', importedQty: 10000, ratio: 0.85 }],
+      certificates: [
+        { id: 'cert-1', no: 'EXP-2026-11', date: back(20), product: 'مواسير 25 مم', qty: 4000, unit: 'كيلو', materialId: matId },
+        { id: 'cert-2', no: 'EXP-2026-12', date: back(8), product: 'وصلات 32 مم', qty: 3500, unit: 'كيلو', materialId: matId },
+      ],
       outstanding: SETTLEMENT_DEFAULT_CHECKS.map((t, i) => ({ id: 'c' + i, text: t, done: i === 0 })),
       notes: 'محتاج مخالصة الجمارك قبل التسوية',
     });

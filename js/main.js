@@ -11,6 +11,7 @@ import settings from './views/settings.js';
 import reports from './views/reports.js';
 import guarantees from './views/guarantees.js';
 import settlements from './views/settlements.js';
+import settlementCase from './views/settlement.js';
 import { esc } from './util.js';
 
 const ICONS = {
@@ -29,6 +30,7 @@ const ROUTES = {
   reports: { view: reports, tab: 'reports' },
   guarantees: { view: guarantees, tab: 'guarantees' },
   settlements: { view: settlements, tab: 'guarantees' },
+  settlement: { view: settlementCase, tab: 'guarantees' },
   settings: { view: settings, tab: 'settings' },
 };
 
@@ -90,7 +92,7 @@ function render() {
   current = { name, param, render: result.mount };
 
   titleEl.textContent = result.title || 'تخليص';
-  backEl.hidden = !(name === 'file' || name === 'edit' || name === 'new');
+  backEl.hidden = !(name === 'file' || name === 'edit' || name === 'new' || name === 'settlement');
   renderActions(result.actions);
   viewEl.innerHTML = result.html;
   if (result.mount) result.mount(viewEl);

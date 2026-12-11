@@ -129,7 +129,7 @@ export default function settlements() {
     html,
     mount(root) {
       root.querySelectorAll('[data-s]').forEach((b) => {
-        b.addEventListener('click', () => settlementSheet(b.dataset.s));
+        b.addEventListener('click', () => { location.hash = `#/settlement/${b.dataset.s}`; });
       });
     },
   };

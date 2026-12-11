@@ -298,3 +298,41 @@ export function issues(s) {
 export function isActive(s) {
   return !stageInfo(s).done;
 }
+
+/* ============================================================
+   حساب تسوية السماح المؤقت
+   consumed = exported × ratio   (الوضع الافتراضي: المعامل ضرب)
+   أو        exported ÷ ratio   (الوضع المعاكس)
+   ============================================================ */
+export function consumedFor(certQty, ratio, direction) {
+  const q = num(certQty);
+  const r = num(ratio);
+  if (!q || !r) return 0;
+  return direction === 'divide' ? q / r : q * r;
+}
+
+export function materialSettlement(s, material) {
+  const imported = num(material.importedQty);
+  let exported = 0;
+  let consumed = 0;
+  let used = 0;
+  for (const c of Array.isArray(s.certificates) ? s.certificates : []) {
+    if (c.materialId !== material.id) continue;
+    exported += num(c.qty);
+    consumed += consumedFor(c.qty, material.ratio, s.ratioDirection);
+    used += 1;
+  }
+  const remaining = imported - consumed;
+  const percent = imported ? (consumed / imported) * 100 : 0;
+  return {
+    imported, exported, consumed, used, remaining, percent,
+    settled: imported > 0 && remaining <= 0,
+    short: remaining > 0,
+  };
+}
+
+export function settlementCalc(s) {
+  const materials = (Array.isArray(s.materials) ? s.materials : []).map((m) => ({ material: m, ...materialSettlement(s, m) }));
+  const ready = materials.length > 0 && materials.every((m) => m.settled);
+  return { materials, ready };
+}
