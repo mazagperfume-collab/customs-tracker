@@ -4,7 +4,7 @@
 
 import * as store from '../store.js';
 import { APP, PORTS, RELEASE_TYPES } from '../schema.js';
-import { groupTotals, statusLabel, stageInfo, distinctSuppliers, distinctOrigins, releaseLabel, isActive, carrierByParty, carrierTotal } from '../calc.js';
+import { groupTotals, statusLabel, stageInfo, distinctSuppliers, distinctOrigins, releaseLabel, isActive, costRows } from '../calc.js';
 import { esc, money, plain, fmtDate, todayISO, toast } from '../util.js';
 
 const F = { from: '', to: '', office: '', supplier: '', text: '', port: '', release: '', status: '', sort: 'total', line: '', fwd: '', groupBy: 'office', showFilters: false };
@@ -42,7 +42,15 @@ function matches(f) {
 function aggregateParty(files, kind) {
   const map = new Map();
   for (const f of files) {
-    const parts = carrierByParty(f);
+    const parts = {};
+    for (const r of costRows(f)) {
+      if (r.group !== 'carrier' || !r.amount) continue;
+      const isFwd = r.party === 'fwd';
+      if (kind === 'line' && isFwd) continue;
+      if (kind === 'fwd' && !isFwd) continue;
+      const name = r.partyName || (isFwd ? f.fwdName : f.lineName) || 'غير محدد';
+      parts[name] = (parts[name] || 0) + r.amount;
+    }
     const own = kind === 'line' ? f.lineName : f.fwdName;
     if (own && parts[own] === undefined) parts[own] = 0;
     for (const [name, amt] of Object.entries(parts)) {
