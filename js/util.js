@@ -149,14 +149,14 @@ export function daysPhrase(n) {
 
 export function dayUnitLeft(n) {
   if (n === 1) return 'يوم متبقي';
-  if (n === 2) return 'يومان متبقيان';
+  if (n === 2) return 'يوم متبقي';
   if (n >= 3 && n <= 10) return 'أيام متبقية';
   return 'يوم متبقي';
 }
 
 export function dayUnitLate(n) {
   if (n === 1) return 'يوم تأخير';
-  if (n === 2) return 'يومَي تأخير';
+  if (n === 2) return 'يوم تأخير';
   if (n >= 3 && n <= 10) return 'أيام تأخير';
   return 'يوم تأخير';
 }
