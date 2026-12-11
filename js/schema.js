@@ -81,6 +81,44 @@ export function emptyGuarantee() {
   };
 }
 
+/* ---------- تسويات ضمانات السماح المؤقت ---------- */
+export const SETTLEMENT_STATES = [
+  { key: 'permit', label: 'قيد السماح' },
+  { key: 'ready', label: 'جاهز للتسوية' },
+  { key: 'settling', label: 'قيد التسوية' },
+  { key: 'settled', label: 'تمت التسوية' },
+  { key: 'rejected', label: 'مرفوض' },
+];
+
+export const SETTLEMENT_OPEN = ['permit', 'ready', 'settling'];
+
+export const SETTLEMENT_DEFAULT_CHECKS = [
+  'إعادة تصدير البضاعة أو إثبات استهلاكها',
+  'مخالصة الجمارك على السماح',
+  'إقرار البنك بفك الضمان',
+  'استلام أصل خطاب الضمان',
+  'تسوية فرق الرسوم',
+];
+
+export function emptySettlement() {
+  return {
+    id: '',
+    shipmentId: '',
+    permitNo: '',
+    permitDate: '',
+    durationDays: 90,
+    endDate: '',
+    guaranteeId: '',
+    state: 'permit',
+    outstanding: [],
+    refundAmount: '',
+    refundDate: '',
+    notes: '',
+    createdAt: '',
+    updatedAt: '',
+  };
+}
+
 export const FOLLOWUP_STATES = [
   { key: 'waiting', label: 'بانتظار رد المكتب' },
   { key: 'answered', label: 'تم الرد' },

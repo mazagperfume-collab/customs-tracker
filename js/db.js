@@ -3,8 +3,8 @@
    ============================================================ */
 
 const DB_NAME = 'takhlees';
-const DB_VERSION = 2;
-export const STORES = ['files', 'guarantees'];
+const DB_VERSION = 3;
+export const STORES = ['files', 'guarantees', 'settlements'];
 
 let dbPromise = null;
 

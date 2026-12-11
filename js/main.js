@@ -10,6 +10,7 @@ import formView from './views/form.js';
 import settings from './views/settings.js';
 import reports from './views/reports.js';
 import guarantees from './views/guarantees.js';
+import settlements from './views/settlements.js';
 import { esc } from './util.js';
 
 const ICONS = {
@@ -27,6 +28,7 @@ const ROUTES = {
   edit: { view: formView, tab: 'files' },
   reports: { view: reports, tab: 'reports' },
   guarantees: { view: guarantees, tab: 'guarantees' },
+  settlements: { view: settlements, tab: 'guarantees' },
   settings: { view: settings, tab: 'settings' },
 };
 

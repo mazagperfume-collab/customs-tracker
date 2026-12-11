@@ -96,6 +96,10 @@ export default function guarantees() {
 
   const html = `
   <div class="wrap">
+    <div class="seg-nav">
+      <a class="chip on" href="#/guarantees">الضمانات</a>
+      <a class="chip" href="#/settlements">تسويات السماح المؤقت</a>
+    </div>
     <section class="section">
       <div class="section-head"><h2 class="section-title">المبلغ المربوط حالياً</h2>
         <span class="tiny muted">${sum.countOut} ضمان ساري</span></div>

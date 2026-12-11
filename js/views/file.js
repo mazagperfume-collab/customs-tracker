@@ -11,6 +11,7 @@ import {
 } from '../calc.js';
 import { esc, money, plain, fmtDate, todayISO, openSheet, toast, confirmSheet, dayUnitLeft, dayUnitLate, daysPhrase, num, uid } from '../util.js';
 import { guaranteeSheet, expiryInfo, statusInfo, typeLabel, beneficiaryLabel, isOutstanding } from './guarantees.js';
+import { settlementSheet, settlementDeadline, settlementState, settlementEnd } from './settlements.js';
 
 function daysCard(f) {
   const fd = freeDaysInfo(f);
@@ -182,6 +183,36 @@ function dataSections(f) {
   return out.join('');
 }
 
+function settlementSection(f) {
+  const s = store.settlementFor(f.id);
+  const isTemp = (f.releaseType || '').includes('مؤقت') || (f.releaseType || '').includes('سماح');
+  if (!s && !isTemp) return '';
+  if (!s) {
+    return `<section class="section">
+      <div class="section-head"><h2 class="section-title">تسوية السماح المؤقت</h2></div>
+      <div class="card card-pad">
+        <div class="small">الملف نوع إفراجه ${esc(releaseLabel(f))}، ولسه مفيش حالة تسوية مسجلة.</div>
+        <button class="btn primary btn-sm" style="margin-top:8px" type="button" id="createSettlement">إنشاء حالة تسوية</button>
+      </div>
+    </section>`;
+  }
+  const dl = settlementDeadline(s);
+  const st = settlementState(s);
+  const openItems = (s.outstanding || []).filter((o) => !o.done).length;
+  return `<section class="section">
+    <div class="section-head"><h2 class="section-title">تسوية السماح المؤقت</h2>
+      <span class="badge ${st.key === 'settled' ? 'ok' : st.key === 'rejected' ? 'danger' : 'brand'}">${esc(st.label)}</span></div>
+    <div class="card card-pad">
+      <div class="kv-row" style="padding-inline:0;border:0"><div class="kv-k">رقم السماح</div><div class="kv-v mono">${esc(s.permitNo || '—')}</div></div>
+      <div class="kv-row" style="padding-inline:0;border:0"><div class="kv-k">تاريخ السماح</div><div class="kv-v">${esc(fmtDate(s.permitDate) || '—')}</div></div>
+      <div class="kv-row" style="padding-inline:0;border:0"><div class="kv-k">ينتهي في</div><div class="kv-v" style="${dl.known && (dl.expired || dl.warn) ? 'color:#b3261e;font-weight:700' : ''}">${esc(fmtDate(dl.end) || '—')}${dl.known ? ` · ${dl.expired ? `انتهى منذ ${Math.abs(dl.daysLeft)} يوم` : `باقي ${dl.daysLeft} يوم`}` : ''}</div></div>
+      ${openItems ? `<div class="kv-row" style="padding-inline:0;border:0"><div class="kv-k">مطلوب قبل التسوية</div><div class="kv-v">${openItems} بند مفتوح</div></div>` : ''}
+      ${s.refundAmount ? `<div class="kv-row" style="padding-inline:0;border:0"><div class="kv-k">المرتجع</div><div class="kv-v mono">${esc(plain(s.refundAmount))}</div></div>` : ''}
+      <button class="btn ghost btn-sm" style="margin-top:8px" type="button" id="openSettlement">فتح حالة التسوية</button>
+    </div>
+  </section>`;
+}
+
 function guaranteesSection(f) {
   const list = store.guaranteesFor(f.id);
   const tied = list.filter(isOutstanding);
@@ -290,6 +321,7 @@ export default function fileView({ param }) {
       <div class="footnote">اضغط على المستند لتأكيده بتاريخ اليوم، أو لفتح التاريخ والملاحظة.</div>
     </section>
 
+    ${settlementSection(f)}
     ${guaranteesSection(f)}
     ${officeSection(f)}
     ${outstandingList(f)}
@@ -327,6 +359,13 @@ export default function fileView({ param }) {
       });
       root.querySelectorAll('[data-doc]').forEach((btn) => {
         btn.addEventListener('click', () => docTap(f.id, btn.dataset.doc));
+      });
+      const cs = root.querySelector('#createSettlement');
+      if (cs) cs.addEventListener('click', () => settlementSheet(null, f.id));
+      const os = root.querySelector('#openSettlement');
+      if (os) os.addEventListener('click', () => {
+        const st = store.settlementFor(f.id);
+        if (st) settlementSheet(st.id);
       });
       const addG = root.querySelector('#addGuarantee');
       if (addG) addG.addEventListener('click', () => guaranteeSheet(null, f.id));

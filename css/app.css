@@ -439,3 +439,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .g-type { font-size: 13.5px; font-weight: 700; }
 .g-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
 .g-amount { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- تنقل فرعي ---------- */
+.seg-nav { display: flex; gap: 6px; margin-bottom: 10px; }
+.seg-nav .chip { text-decoration: none; }

@@ -7,6 +7,7 @@ import { APP, PORTS, RELEASE_TYPES } from '../schema.js';
 import { groupTotals, statusLabel, stageInfo, distinctSuppliers, distinctOrigins, releaseLabel, isActive, costRows } from '../calc.js';
 import { esc, money, plain, fmtDate, todayISO, toast } from '../util.js';
 import { guaranteesSummary } from './guarantees.js';
+import { settlementsSummary } from './settlements.js';
 
 const F = { from: '', to: '', office: '', supplier: '', text: '', port: '', release: '', status: '', sort: 'total', line: '', fwd: '', groupBy: 'office', showFilters: false };
 const GROUP_LABELS = { office: 'مكتب التخليص', line: 'الخط الملاحي', fwd: 'وكيل الشحن' };
@@ -272,6 +273,22 @@ export default function reports() {
           <div class="rep-kv ${sum.expiring.length ? 'fines' : ''}"><span>تنتهي خلال 30 يوم أو منتهية</span><span class="num">${sum.expiring.length}</span></div>
         </div>
         <div class="footnote">الضمانات مش ضمن إجمالي التكاليف فوق: دي فلوس مربوطة بترجع، مش مصروف.</div>`;
+      })()}
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2 class="section-title">تسويات السماح المؤقت (منفصلة عن التكاليف)</h2>
+        <a class="section-link" href="#/settlements">الحالات</a></div>
+      ${(() => {
+        const sum = settlementsSummary(store.state.settlements || []);
+        const tied = Object.entries(sum.tied).map(([c, v]) => money(v, c)).join(' · ') || '0';
+        const rel = Object.entries(sum.released).map(([c, v]) => money(v, c)).join(' · ') || '0';
+        return `<div class="list-card">
+          <div class="rep-kv"><span>مربوط في حالات مفتوحة</span><span class="num">${esc(tied)}</span></div>
+          <div class="rep-kv"><span>مفرج عنه / مرتجع</span><span class="num">${esc(rel)}</span></div>
+          <div class="rep-kv ${sum.dueSoon ? 'fines' : ''}"><span>مستحق خلال 30 يوم</span><span class="num">${sum.dueSoon}</span></div>
+        </div>
+        <div class="footnote">دي أرصدة ضمانات مش تكاليف؛ مش داخلة في إجمالي التكاليف فوق.</div>`;
       })()}
     </section>
 
