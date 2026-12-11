@@ -27,7 +27,7 @@ function daysCard(f) {
       ? `الأرضيات شغالة من ${daysPhrase(Math.abs(fd.daysLeft))} — لازم إفراج فورًا`
       : fd.daysLeft <= APP.warnDays
         ? `تحذير: باقي ${daysPhrase(fd.daysLeft)} وتبدأ الأرضيات`
-        : `بدأت ${fd.used} يوم من أصل ${fd.free}`}</div>
+        : `بدأت ${daysPhrase(fd.used)} من أصل ${daysPhrase(fd.free)}`}</div>
     <div class="days-bar"><i style="width:${pct}%"></i></div>
   </div>`;
 }
@@ -43,7 +43,7 @@ function stageList(f) {
       <span class="stage-dot">${done ? '<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>' : i + 1}</span>
       <span class="stage-main">
         <span class="stage-label">${esc(s.label)}</span>
-        <span class="stage-date">${done ? esc(fmtDate(date)) : (isCurrent ? 'المرحلة الحالية' : 'لسه')}${late ? ` · متوقف ${st.sinceCurrent} يوم` : ''}</span>
+        <span class="stage-date">${done ? esc(fmtDate(date)) : (isCurrent ? 'المرحلة الحالية' : 'لسه')}${late ? ` · متوقف ${daysPhrase(st.sinceCurrent)}` : ''}</span>
       </span>
     </button>`;
   }).join('')}</div>`;
