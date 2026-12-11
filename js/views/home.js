@@ -3,7 +3,7 @@
    ============================================================ */
 
 import * as store from '../store.js';
-import { issues, freeDaysInfo, stageInfo, missingDocs, statusLabel, isActive, costsTotal, releaseLabel } from '../calc.js';
+import { issues, freeDaysInfo, stageInfo, missingDocs, statusLabel, isActive, costsTotal, releaseLabel, overdueFollowups, openFollowups } from '../calc.js';
 import { esc, money, daysPhrase, docsPhrase } from '../util.js';
 import { APP } from '../schema.js';
 import { canPrompt, isStandalone, promptInstall, isIOS } from '../install.js';
@@ -16,7 +16,7 @@ function alertRow(item) {
     <button class="alert ${cls}" type="button" data-go="#/file/${esc(f.id)}">
       <div class="alert-main">
         <div class="alert-title">${esc(item.label)}</div>
-        <div class="alert-sub">${esc(f.fileNo || 'بدون رقم')} · ${esc(f.client || 'بدون عميل')}${when ? ' · ' + when : ''}</div>
+        <div class="alert-sub">${esc(f.fileNo || 'بدون رقم')} · ${esc(f.supplier || 'بدون مورد')}${f.officeName ? ' · ' + esc(f.officeName) : ''}</div>
         <div class="alert-sub">${esc(item.detail)}</div>
       </div>
       <span class="alert-end">فتح ›</span>
@@ -36,6 +36,8 @@ export default function home() {
   }).length;
   const missing = active.filter((f) => missingDocs(f).length > 0).length;
   const stuck = active.filter((f) => stageInfo(f).stuck || f.onHold).length;
+  const lateOffice = active.filter((f) => overdueFollowups(f).length > 0).length;
+  const waitingOffice = active.reduce((n, f) => n + openFollowups(f).length, 0);
   const costs = files.reduce((sum, f) => sum + costsTotal(f), 0);
 
   const recent = store.sorted().slice(0, 5);
@@ -66,10 +68,10 @@ export default function home() {
         <div class="stat"><div class="stat-label">ملفات مفتوحة</div><div class="stat-value">${active.length}</div></div>
         <div class="stat"><div class="stat-label">3 أيام أو أقل</div><div class="stat-value ${critical ? 'danger' : ''}">${critical}</div></div>
         <div class="stat"><div class="stat-label">وثائق ناقصة</div><div class="stat-value ${missing ? 'warn' : ''}">${missing}</div></div>
-        <div class="stat"><div class="stat-label">متوقف</div><div class="stat-value ${stuck ? 'warn' : ''}">${stuck}</div></div>
+        <div class="stat"><div class="stat-label">مكتب متأخر</div><div class="stat-value ${lateOffice ? 'danger' : ''}">${lateOffice}</div></div>
       </div>
       <div class="card card-pad" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center">
-        <div><div class="stat-label">إجمالي التكاليف المسجلة</div>
+        <div><div class="stat-label">${waitingOffice ? `${waitingOffice} متابعة بانتظار رد المكتب · ` : ''}إجمالي التكاليف المسجلة</div>
         <div class="strong num" style="font-size:16px">${esc(money(costs, APP.currency))}</div></div>
         <a class="btn ghost btn-sm" href="#/files">التفاصيل</a>
       </div>
@@ -120,7 +122,7 @@ export function fileRow(f) {
       <span class="badge ${label.key === 'done' ? 'ok' : label.key === 'hold' ? 'danger' : 'brand'}">${esc(label.label)}</span>
       <span style="margin-inline-start:auto" class="tiny muted">${esc(f.port || '')}</span>
     </div>
-    <div class="file-client">${esc(f.client || 'بدون عميل')}${f.goodsDesc ? ' · ' + esc(f.goodsDesc) : ''}</div>
+    <div class="file-client">${esc(f.supplier || 'بدون مورد')}${f.officeName ? ' · ' + esc(f.officeName) : ''}</div>
     <div class="file-meta">
       ${releaseLabel(f) ? `<span class="badge">${esc(releaseLabel(f))}</span>` : ''}
       ${daysBadge}

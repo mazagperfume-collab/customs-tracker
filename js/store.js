@@ -46,6 +46,18 @@ function normalizeCosts(raw) {
   return costs;
 }
 
+function normalizeFollowup(f) {
+  return {
+    id: f.id || uid(),
+    asked: f.asked || '',
+    askedAt: f.askedAt || '',
+    chaseDate: f.chaseDate || '',
+    answer: f.answer || '',
+    answeredAt: f.answeredAt || '',
+    state: f.state || 'waiting',
+  };
+}
+
 function normalizeLine(l) {
   return {
     id: l.id || uid(),
@@ -54,6 +66,10 @@ function normalizeLine(l) {
     unit: l.unit === '' || l.unit === undefined ? '' : num(l.unit),
     currency: l.currency || '',
     hs: l.hs || '',
+    uom: l.uom || '',
+    code: l.code || '',
+    cat: l.cat || '',
+    origin: l.origin || '',
   };
 }
 
@@ -79,6 +95,11 @@ function normalize(raw) {
   for (const line of COST_LINES) delete s[line.key];
 
   s.invoiceLines = Array.isArray(raw && raw.invoiceLines) ? raw.invoiceLines.map(normalizeLine) : [];
+  s.followups = Array.isArray(raw && raw.followups) ? raw.followups.map(normalizeFollowup) : [];
+  /* ترقية: العميل القديم كان المستورد — نحفظ الاسم في حقل المستورد */
+  if (raw && raw.client && !s.importerName) s.importerName = raw.client;
+  delete s.client;
+  delete s.brokerName;
   s.customCosts = Array.isArray(raw && raw.customCosts)
     ? raw.customCosts.map((c) => ({ id: c.id || uid(), label: c.label || '', amount: num(c.amount), group: c.group || 'office' }))
     : [];
@@ -190,16 +211,20 @@ export async function seedDemo() {
   const a = emptyShipment();
   Object.assign(a, {
     fileNo: '2026/145',
+    poNo: 'PO-2026-118',
     acidNo: '20261234567890123',
     acidDate: back(40),
     declNo: '4711/2026',
-    client: 'شركة النيل للتجارة',
-    importerTrn: '512345678',
-    supplier: 'Shenzhen Sunlight Co.',
-    originCountry: 'الصين',
+    importerName: 'شركتنا للصناعات الغذائية',
+    supplier: 'European Raw Materials GmbH',
+    originCountry: 'سويسرا',
     port: 'الإسكندرية',
     customsOffice: 'الإسكندرية',
     releaseType: 'إفراج نهائي',
+    officeName: 'مكتب النور للتخليص',
+    officeContact: 'م. أحمد سامي',
+    officePhone: '01001234567',
+    ownerName: 'محمود',
     arrivalDate: back(5),
     arrivalNoticeDate: back(7),
     freeDays: 7,
@@ -209,24 +234,22 @@ export async function seedDemo() {
     vessel: 'MAERSK SEALAND',
     containerNo: 'MSKU1234567',
     containerSize: '40 قدم',
-    packageType: 'كراتين',
-    packages: 420,
+    packageType: 'براميل',
+    packages: 24,
     grossWeight: 9800,
     netWeight: 9200,
     incoterm: 'CIF',
-    goodsDesc: 'أدوات منزلية بلاستيكية',
-    hsCode: '3924.10.00',
-    invoiceValue: 24500,
+    goodsDesc: 'مواد خام صناعية',
+    hsCode: '3302.90.00',
     currency: 'USD',
     exchangeRate: 48.5,
     freight: 1800,
-    brokerName: 'مكتب النور للتخليص',
-    dutyPayer: 'على المستورد',
+    dutyPayer: 'على المكتب ثم التحصيل',
   });
   a.costs = costs({ duty: 61250, tableTax: 4800, vat: 42875, devFee: 6125, customsServices: 1200, inspectionFee: 750, groundRent: 3400, portFees: 4300, handling: 2800, transport: 6500, clearanceFee: 9500, bankFees: 1500 });
   a.invoiceLines = [
-    { id: 'l1', desc: 'أطقم أدوات مطبخ ستانلس', qty: 300, unit: 65, currency: 'USD', hs: '7323.93.00' },
-    { id: 'l2', desc: 'علب تخزين بلاستيك', qty: 120, unit: 50, currency: 'USD', hs: '3924.10.00' },
+    { id: 'l1', desc: 'خام بولي بروبيلين', code: 'PP-1102', cat: 'خامات بلاستيك', qty: 500, unit: 38, uom: 'كيلو', currency: 'USD', hs: '3902.10.00', origin: 'ألمانيا' },
+    { id: 'l2', desc: 'مادة مالئة', code: 'FL-2210', cat: 'مواد مساعدة', qty: 200, unit: 12.5, uom: 'لتر', currency: 'USD', hs: '2836.50.00', origin: 'ألمانيا' },
   ];
   a.stages.docs = back(12);
   a.stages.acid = back(10);
@@ -235,59 +258,73 @@ export async function seedDemo() {
   for (const k of ['invoice', 'packing', 'bl', 'origin', 'acid', 'manifest', 'arrival', 'importerDocs', 'authorization']) {
     a.docs[k] = { done: true, date: back(6), note: '' };
   }
+  a.followups = [
+    { id: 'f1', asked: 'محتاج موقف البيان وموعد المعاينة', askedAt: back(4), chaseDate: back(1), answer: '', answeredAt: '', state: 'waiting' },
+    { id: 'f2', asked: 'هل شهادة المطابقة وصلت؟', askedAt: back(6), chaseDate: back(5), answer: 'تحت الإصدار، يومين', answeredAt: back(5), state: 'answered' },
+  ];
   a.outstanding = [{ id: 'o1', text: 'استلام شهادة المطابقة من GOEIC', done: false }];
 
   const b = emptyShipment();
   Object.assign(b, {
     fileNo: '2026/146',
-    client: 'مصنع الدلتا للأغذية',
-    supplier: 'Bunge Asia Pte',
+    poNo: 'PO-2026-121',
+    importerName: 'شركتنا للصناعات الغذائية',
+    supplier: 'Asia Polymers Pte',
     originCountry: 'ماليزيا',
     port: 'الدخيلة',
     customsOffice: 'الدخيلة',
     releaseType: 'إفراج نهائي',
+    officeName: 'مكتب الدلتا الجمركي',
+    officeContact: 'أ. هشام فتحي',
+    officePhone: '01112223334',
+    ownerName: 'سارة',
     arrivalDate: back(1),
     freeDays: 5,
     blNo: 'COSU8820014',
     mode: 'حاوية كاملة FCL',
     containerNo: 'TGHU7654321',
     containerSize: '40 قدم HQ',
-    goodsDesc: 'زيت نخيل خام',
+    goodsDesc: 'مادة خام صناعية',
     hsCode: '1511.10.00',
-    invoiceValue: 88000,
     currency: 'USD',
     exchangeRate: 48.5,
     freight: 3400,
-    clearanceFee: 12000,
+    dutyPayer: 'على الشركة',
   });
-  b.costs = costs({ duty: 0, clearanceFee: 12000 });
+  b.costs = costs({ clearanceFee: 12000 });
+  b.invoiceLines = [{ id: 'l3', desc: 'مادة خام صناعية', code: 'RM-3301', cat: 'خامات', qty: 20, unit: 4400, uom: 'طن', currency: 'USD', hs: '1511.10.00', origin: 'ماليزيا' }];
   b.stages.docs = back(8);
   b.stages.acid = back(7);
   for (const k of ['invoice', 'packing', 'bl', 'origin', 'acid', 'health']) b.docs[k] = { done: true, date: back(7), note: '' };
+  b.followups = [{ id: 'f3', asked: 'إيه موقف ACID؟', askedAt: back(7), chaseDate: back(6), answer: 'تم الإصدار', answeredAt: back(6), state: 'closed' }];
 
   const c = emptyShipment();
   Object.assign(c, {
     fileNo: '2026/147',
-    client: 'الشركة المصرية للأدوية',
-    supplier: 'Novartis Pharma AG',
+    poNo: 'PO-2026-124',
+    importerName: 'شركتنا للصناعات الغذائية',
+    supplier: 'Italia Packaging SpA',
     originCountry: 'سويسرا',
     port: 'مطار القاهرة',
     customsOffice: 'مطار القاهرة',
     releaseType: 'إفراج مؤقت / سماح مؤقت',
+    officeName: 'مكتب النور للتخليص',
+    officeContact: 'م. أحمد سامي',
+    officePhone: '01001234567',
+    ownerName: 'محمود',
     arrivalDate: back(2),
     freeDays: 3,
     blNo: '020-44118822',
     blType: 'بوليصة جوية AWB',
     mode: 'شحنة جوية',
-    goodsDesc: 'أمبولات دوائية',
-    hsCode: '3004.90.00',
-    invoiceValue: 15600,
+    goodsDesc: 'مواد تعبئة',
+    hsCode: '3923.30.00',
     currency: 'EUR',
     exchangeRate: 52.8,
     freight: 900,
-    clearanceFee: 7000,
   });
-  c.costs = costs({ duty: 0, clearanceFee: 7000, fineDeclaration: 2500 });
+  c.costs = costs({ clearanceFee: 7000, fineDeclaration: 2500 });
+  c.invoiceLines = [{ id: 'l4', desc: 'عبوات تغليف', code: 'PK-5010', cat: 'تعبئة', qty: 12000, unit: 1.3, uom: 'عبوة', currency: 'EUR', hs: '3923.30.00', origin: 'إيطاليا' }];
   c.stages.docs = back(9);
   c.stages.acid = back(8);
   c.stages.manifest = back(4);
@@ -295,7 +332,10 @@ export async function seedDemo() {
   c.onHold = true;
   c.holdReason = 'في انتظار موافقة وزارة الصحة';
   for (const k of ['invoice', 'packing', 'bl', 'acid', 'arrival']) c.docs[k] = { done: true, date: back(4), note: '' };
-  c.outstanding = [{ id: 'o2', text: 'موافقة وزارة الصحة على الأصناف', done: false }, { id: 'o3', text: 'سداد فرق التثمين', done: true }];
+  c.followups = [
+    { id: 'f4', asked: 'موافقة وزارة الصحة وصلت ولا لسه؟', askedAt: back(3), chaseDate: back(2), answer: '', answeredAt: '', state: 'waiting' },
+  ];
+  c.outstanding = [{ id: 'o2', text: 'موافقة الجهة الرقابية على الأصناف', done: false }, { id: 'o3', text: 'سداد فرق التثمين', done: true }];
 
   for (const s of [a, b, c]) await save(s);
   return 3;

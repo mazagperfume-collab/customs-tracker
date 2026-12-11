@@ -3,7 +3,7 @@
    ============================================================ */
 
 import * as store from '../store.js';
-import { GROUPS, emptyShipment, COST_GROUPS, CURRENCIES, costLine } from '../schema.js';
+import { GROUPS, emptyShipment, COST_GROUPS, CURRENCIES, UOMS, costLine } from '../schema.js';
 import { esc, toast, money, plain, num, uid } from '../util.js';
 import { lineTotal } from '../calc.js';
 
@@ -43,24 +43,42 @@ function fieldHtml(f, value, data) {
 /* ---------- أصناف الفاتورة ---------- */
 function invoiceRow(l) {
   return `<div class="inv-row" data-id="${esc(l.id)}">
-    <input class="input inv-desc" type="text" placeholder="الصنف" value="${esc(l.desc || '')}">
+    <input class="input inv-desc" type="text" placeholder="اسم الصنف" value="${esc(l.desc || '')}">
     <div class="inv-grid">
+      <input class="input inv-code" type="text" placeholder="كود الصنف" value="${esc(l.code || '')}">
+      <input class="input inv-cat" type="text" list="catList" placeholder="التصنيف" value="${esc(l.cat || '')}">
       <input class="input inv-qty" type="number" inputmode="decimal" step="any" placeholder="الكمية" value="${esc(l.qty)}">
+      <input class="input inv-uom" type="text" list="uomList" placeholder="الوحدة" value="${esc(l.uom || '')}">
       <input class="input inv-unit" type="number" inputmode="decimal" step="any" placeholder="سعر الوحدة" value="${esc(l.unit)}">
       <select class="select inv-cur">${['', ...CURRENCIES].map((c) => `<option value="${c}" ${l.currency === c ? 'selected' : ''}>${c || 'العملة'}</option>`).join('')}</select>
       <input class="input inv-hs" type="text" placeholder="HS" value="${esc(l.hs || '')}">
+      <input class="input inv-origin" type="text" placeholder="بلد المنشأ" value="${esc(l.origin || '')}">
     </div>
     <div class="inv-foot"><span class="inv-line-total num">0</span>
       <button class="btn ghost btn-sm inv-del" type="button">حذف</button></div>
   </div>`;
 }
 
+function datalists() {
+  const cats = new Set();
+  const units = new Set(UOMS);
+  for (const f of store.state.files) {
+    for (const l of f.invoiceLines || []) {
+      if (l.cat) cats.add(l.cat);
+      if (l.uom) units.add(l.uom);
+    }
+  }
+  return `<datalist id="catList">${[...cats].map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+  <datalist id="uomList">${[...units].map((u) => `<option value="${esc(u)}">`).join('')}</datalist>`;
+}
+
 function invoiceBlock(data) {
   return `<div class="fgroup">
-    <div class="fgroup-title">أصناف الفاتورة <span class="tiny muted">— اختياري</span></div>
+    <div class="fgroup-title">الأصناف والمواد <span class="tiny muted">— صنف لكل سطر، والوحدة والتصنيف تكتبهم زي ما تحب</span></div>
+    ${datalists()}
     <div id="invRows">${(data.invoiceLines || []).map(invoiceRow).join('')}</div>
     <button class="btn ghost btn-sm" type="button" id="addInvLine">+ صنف</button>
-    <div class="total-row" style="margin-top:8px"><span>إجمالي الفاتورة</span><span class="num" id="invTotal">0</span></div>
+    <div class="total-row" style="margin-top:8px"><span>إجمالي الأصناف</span><span class="num" id="invTotal">0</span></div>
   </div>`;
 }
 
@@ -195,7 +213,7 @@ export default function formView({ param, name }) {
       invRows.querySelectorAll('.inv-row').forEach(bindInvRow);
       root.querySelector('#addInvLine').addEventListener('click', () => {
         const wrap = document.createElement('div');
-        wrap.innerHTML = invoiceRow({ id: uid(), desc: '', qty: '', unit: '', currency: data.currency || '', hs: '' });
+        wrap.innerHTML = invoiceRow({ id: uid(), desc: '', code: '', cat: '', qty: '', uom: '', unit: '', currency: data.currency || '', hs: '', origin: '' });
         const row = wrap.firstElementChild;
         invRows.appendChild(row);
         bindInvRow(row);
@@ -286,10 +304,14 @@ export default function formView({ param, name }) {
         out.invoiceLines = [...invRows.querySelectorAll('.inv-row')].map((row) => ({
           id: row.dataset.id,
           desc: row.querySelector('.inv-desc').value.trim(),
+          code: row.querySelector('.inv-code').value.trim(),
+          cat: row.querySelector('.inv-cat').value.trim(),
           qty: row.querySelector('.inv-qty').value === '' ? '' : Number(row.querySelector('.inv-qty').value),
           unit: row.querySelector('.inv-unit').value === '' ? '' : Number(row.querySelector('.inv-unit').value),
           currency: row.querySelector('.inv-cur').value,
           hs: row.querySelector('.inv-hs').value.trim(),
+          uom: row.querySelector('.inv-uom').value.trim(),
+          origin: row.querySelector('.inv-origin').value.trim(),
         })).filter((l) => l.desc || l.qty || l.unit);
 
         const costs = {};

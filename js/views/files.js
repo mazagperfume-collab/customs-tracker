@@ -29,7 +29,7 @@ export default function files() {
     if (!test(f)) return false;
     if (release && releaseLabel(f) !== release) return false;
     if (!q) return true;
-    const hay = [f.fileNo, f.client, f.supplier, f.blNo, f.acidNo, f.goodsDesc, f.port, f.hsCode, f.declNo]
+    const hay = [f.fileNo, f.supplier, f.officeName, f.officeContact, f.ownerName, f.poNo, f.blNo, f.acidNo, f.goodsDesc, f.port, f.hsCode, f.declNo, f.importerName]
       .filter(Boolean).join(' ').toLowerCase();
     return hay.includes(q);
   });

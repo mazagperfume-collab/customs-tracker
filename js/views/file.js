@@ -3,10 +3,11 @@
    ============================================================ */
 
 import * as store from '../store.js';
-import { APP, STAGES, DOCS, GROUPS, COST_GROUPS, fieldByKey, CURRENCIES } from '../schema.js';
+import { APP, STAGES, DOCS, GROUPS, COST_GROUPS, fieldByKey, CURRENCIES, FOLLOWUP_STATES } from '../schema.js';
 import {
   freeDaysInfo, stageInfo, missingDocs, docsDone, groupTotals, costsTotal, finesTotal, feesTotal,
   cifValue, statusLabel, acidInfo, invoiceTotal, lineTotal, hasInvoiceLines, releaseLabel, costRows,
+  openFollowups, overdueFollowups,
 } from '../calc.js';
 import { esc, money, plain, fmtDate, todayISO, openSheet, toast, confirmSheet, dayUnitLeft, dayUnitLate, daysPhrase, num, uid } from '../util.js';
 
@@ -95,8 +96,8 @@ function invoiceSection(f) {
       ${f.invoiceLines.map((l) => `
         <div class="inv-line">
           <div class="inv-line-main">
-            <div class="inv-line-desc">${esc(l.desc || 'صنف')}</div>
-            <div class="tiny muted">${esc(plain(l.qty))} × ${esc(plain(l.unit))}${l.currency ? ' ' + esc(l.currency) : ''}${l.hs ? ' · HS ' + esc(l.hs) : ''}</div>
+            <div class="inv-line-desc">${esc(l.desc || 'صنف')}${l.code ? ` <span class="tiny muted">· ${esc(l.code)}</span>` : ''}</div>
+            <div class="tiny muted">${esc(plain(l.qty))} ${esc(l.uom || '')} × ${esc(plain(l.unit))}${l.currency ? ' ' + esc(l.currency) : ''}${l.hs ? ' · HS ' + esc(l.hs) : ''}${l.origin ? ' · ' + esc(l.origin) : ''}${l.cat ? ' · ' + esc(l.cat) : ''}</div>
           </div>
           <div class="inv-line-total num">${esc(plain(lineTotal(l)))}</div>
         </div>`).join('')}
@@ -170,6 +171,41 @@ function dataSections(f) {
   return out.join('');
 }
 
+function officeSection(f) {
+  const list = Array.isArray(f.followups) ? [...f.followups].sort((a, b) => String(b.askedAt || '').localeCompare(String(a.askedAt || ''))) : [];
+  const overdue = overdueFollowups(f).length;
+  const waiting = openFollowups(f).length;
+  const badge = overdue ? `<span class="badge danger">${overdue} متأخر</span>` : waiting ? `<span class="badge warn">${waiting} بانتظار رد</span>` : '';
+  return `<section class="section">
+    <div class="section-head">
+      <h2 class="section-title">متابعة مكتب التخليص</h2>
+      <button class="btn ghost btn-sm" type="button" id="addFollow">+ متابعة</button>
+    </div>
+    <div class="card card-pad" style="margin-bottom:8px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <div style="flex:1;min-width:0">
+          <div class="strong">${esc(f.officeName || 'لم يحدد المكتب')}</div>
+          <div class="small muted">${esc(f.officeContact || '')}${f.ownerName ? ' · متابع عندنا: ' + esc(f.ownerName) : ''}</div>
+        </div>
+        ${badge}
+      </div>
+      ${f.officePhone ? `<a class="btn ghost btn-sm" style="margin-top:8px" href="tel:${esc(f.officePhone)}">اتصال ${esc(f.officePhone)}</a>` : ''}
+    </div>
+    ${list.length ? `<div class="list-card">${list.map((x) => {
+      const st = FOLLOWUP_STATES.find((v) => v.key === x.state) || FOLLOWUP_STATES[0];
+      const late = x.state === 'waiting' && x.chaseDate && x.chaseDate <= todayISO();
+      return `<button class="follow-row" type="button" data-follow="${esc(x.id)}">
+        <div class="follow-main">
+          <div class="follow-asked">${esc(x.asked || 'متابعة')}</div>
+          <div class="tiny muted">${x.askedAt ? esc(fmtDate(x.askedAt)) : ''}${x.chaseDate ? ` · متابعة في ${esc(fmtDate(x.chaseDate))}` : ''}${late ? ' · <span style="color:#b3261e;font-weight:700">متأخر</span>' : ''}</div>
+          ${x.answer ? `<div class="follow-answer">${esc(x.answer)}</div>` : ''}
+        </div>
+        <span class="badge ${x.state === 'waiting' ? (late ? 'danger' : 'warn') : x.state === 'answered' ? 'brand' : 'ok'}">${esc(st.label)}</span>
+      </button>`;
+    }).join('')}</div>` : `<div class="card card-pad small muted">مفيش متابعات مسجلة. سجّل أول سؤال للمكتب وحدد يوم المتابعة.</div>`}
+  </section>`;
+}
+
 export default function fileView({ param }) {
   const f = store.byId(param);
   if (!f) {
@@ -191,7 +227,7 @@ export default function fileView({ param }) {
       <div style="display:flex;align-items:center;gap:8px">
         <div style="flex:1;min-width:0">
           <div class="file-no" style="font-size:18px">${esc(f.fileNo || 'بدون رقم')}</div>
-          <div class="small muted">${esc(f.client || 'بدون عميل')}${f.supplier ? ' · ' + esc(f.supplier) : ''}</div>
+          <div class="small muted">${esc(f.supplier || 'بدون مورد')}${f.poNo ? ' · ' + esc(f.poNo) : ''}</div>
         </div>
         <span class="badge ${label.key === 'done' ? 'ok' : label.key === 'hold' ? 'danger' : 'brand'}">${esc(label.label)}</span>
       </div>
@@ -214,6 +250,7 @@ export default function fileView({ param }) {
       <div class="footnote">اضغط على المستند لتأكيده بتاريخ اليوم، أو لفتح التاريخ والملاحظة.</div>
     </section>
 
+    ${officeSection(f)}
     ${outstandingList(f)}
     ${invoiceSection(f)}
     ${costsSection(f)}
@@ -249,6 +286,11 @@ export default function fileView({ param }) {
       });
       root.querySelectorAll('[data-doc]').forEach((btn) => {
         btn.addEventListener('click', () => docTap(f.id, btn.dataset.doc));
+      });
+      const addF = root.querySelector('#addFollow');
+      if (addF) addF.addEventListener('click', () => followSheet(f.id, null));
+      root.querySelectorAll('[data-follow]').forEach((btn) => {
+        btn.addEventListener('click', () => followSheet(f.id, btn.dataset.follow));
       });
       root.querySelectorAll('[data-out]').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -363,4 +405,88 @@ function docTap(fileId, docKey) {
       },
     ],
   });
+}
+
+
+/* ---------- متابعة مكتب التخليص ---------- */
+function followSheet(fileId, followId) {
+  const f = store.byId(fileId);
+  const item = followId ? (f.followups || []).find((x) => x.id === followId) : null;
+  const today = todayISO();
+  const chase = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 2);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+  const body = `
+    <div class="field">
+      <label class="field-label" for="fAsked">اللي طلبته من المكتب</label>
+      <textarea class="textarea" id="fAsked" placeholder="مثال: محتاج موقف البيان وموعد المعاينة">${esc(item ? item.asked : '')}</textarea>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label class="field-label" for="fAskedAt">تاريخ الطلب</label>
+        <input class="input" type="date" id="fAskedAt" value="${esc(item && item.askedAt ? item.askedAt : today)}">
+      </div>
+      <div class="field">
+        <label class="field-label" for="fChase">متابعة في</label>
+        <input class="input" type="date" id="fChase" value="${esc(item && item.chaseDate ? item.chaseDate : chase)}">
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="fAnswer">رد المكتب</label>
+      <textarea class="textarea" id="fAnswer" placeholder="سجّل الرد لما يجي">${esc(item ? item.answer : '')}</textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="fState">الحالة</label>
+      <select class="select" id="fState">
+        ${FOLLOWUP_STATES.map((s) => `<option value="${s.key}" ${(item ? item.state : 'waiting') === s.key ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
+      </select>
+    </div>`;
+
+  const actions = [
+    item ? {
+      label: 'حذف', kind: 'ghost', onClick: async () => {
+        const s = store.byId(fileId);
+        s.followups = (s.followups || []).filter((x) => x.id !== followId);
+        store.addLog(s, 'حذف متابعة مكتب');
+        await store.save(s);
+        toast('تم الحذف');
+      },
+    } : { label: 'إلغاء', kind: 'ghost', onClick: () => {} },
+    {
+      label: 'حفظ', kind: 'primary', onClick: (wrap) => {
+        const s = store.byId(fileId);
+        if (!Array.isArray(s.followups)) s.followups = [];
+        const asked = wrap.querySelector('#fAsked').value.trim();
+        const answer = wrap.querySelector('#fAnswer').value.trim();
+        const state = wrap.querySelector('#fState').value;
+        if (!asked) { toast('اكتب السؤال', 'error'); return false; }
+        if (item) {
+          item.asked = asked;
+          item.askedAt = wrap.querySelector('#fAskedAt').value;
+          item.chaseDate = wrap.querySelector('#fChase').value;
+          item.answer = answer;
+          item.state = state;
+          item.answeredAt = answer ? (item.answeredAt || todayISO()) : '';
+        } else {
+          s.followups.unshift({
+            id: uid(),
+            asked,
+            askedAt: wrap.querySelector('#fAskedAt').value,
+            chaseDate: wrap.querySelector('#fChase').value,
+            answer,
+            answeredAt: answer ? todayISO() : '',
+            state,
+          });
+        }
+        store.addLog(s, `متابعة مكتب: ${asked}`);
+        store.save(s);
+        toast('تم الحفظ');
+        return true;
+      },
+    },
+  ];
+
+  openSheet({ title: item ? 'تعديل متابعة' : 'متابعة جديدة', body, actions });
 }

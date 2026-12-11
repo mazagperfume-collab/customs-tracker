@@ -30,6 +30,15 @@ export const PORTS = [
 
 export const CURRENCIES = ['USD', 'EUR', 'EGP', 'GBP', 'AED', 'SAR', 'CNY'];
 
+/* وحدات مقترحة فقط — الوحدة نص حر */
+export const UOMS = ['كيلو', 'لتر', 'طن', 'عبوة', 'كرتونة', 'قطعة', 'برميل', 'متر', 'لفة', 'كيس', 'بالة'];
+
+export const FOLLOWUP_STATES = [
+  { key: 'waiting', label: 'بانتظار رد المكتب' },
+  { key: 'answered', label: 'تم الرد' },
+  { key: 'closed', label: 'مقفول' },
+];
+
 /* أنواع الإفراج */
 export const RELEASE_TYPES = [
   'إفراج نهائي',
@@ -141,6 +150,7 @@ export const GROUPS = [
     label: 'بيانات الملف',
     fields: [
       { key: 'fileNo', label: 'رقم الملف', type: 'text', ph: 'مثال: 2026/145', req: true },
+      { key: 'poNo', label: 'أمر الشراء / البروفورما', type: 'text', ph: 'PO أو PI' },
       { key: 'acidNo', label: 'رقم ACID', type: 'text', ph: 'الرقم التعريفي للشحنة' },
       { key: 'acidDate', label: 'تاريخ إصدار ACID', type: 'date' },
       { key: 'declNo', label: 'رقم البيان الجمركي', type: 'text' },
@@ -177,18 +187,21 @@ export const GROUPS = [
   },
   {
     key: 'parties',
-    label: 'الأطراف',
+    label: 'المورد ومكتب التخليص',
     fields: [
-      { key: 'client', label: 'العميل / المستورد', type: 'text', req: true },
-      { key: 'importerTrn', label: 'الرقم الضريبي للمستورد', type: 'text' },
-      { key: 'supplier', label: 'المورد / المصدر', type: 'text' },
+      { key: 'supplier', label: 'المورد الأجنبي', type: 'text', req: true, ph: 'اسم الشركة المصدرة' },
       { key: 'originCountry', label: 'بلد المنشأ', type: 'text' },
       { key: 'exporterReg', label: 'رقم تسجيل المصدر', type: 'text' },
+      { key: 'officeName', label: 'مكتب التخليص', type: 'text', ph: 'المكتب اللي بيتولى الملف' },
+      { key: 'officeContact', label: 'مسؤول المكتب', type: 'text' },
+      { key: 'officePhone', label: 'تليفون المكتب', type: 'text', ph: '01xxxxxxxxx' },
+      { key: 'ownerName', label: 'المسؤول عندنا', type: 'text', ph: 'مين بيتابع الملف من الشركة' },
+      { key: 'importerName', label: 'المستورد', type: 'text', ph: 'اسم شركتنا في الملف' },
+      { key: 'importerTrn', label: 'الرقم الضريبي للمستورد', type: 'text' },
       { key: 'shippingLine', label: 'الخط الملاحي', type: 'text' },
       { key: 'shippingAgent', label: 'الوكيل الملاحي', type: 'text' },
-      { key: 'brokerName', label: 'المستخلص / المكتب', type: 'text' },
       { key: 'warehouse', label: 'المخزن / جهة التسليم', type: 'text' },
-      { key: 'dutyPayer', label: 'سداد الرسوم', type: 'select', options: ['على المستورد', 'على المكتب ثم التحصيل', 'دفعة مقدمة'] },
+      { key: 'dutyPayer', label: 'سداد الرسوم', type: 'select', options: ['على الشركة', 'على المكتب ثم التحصيل', 'دفعة مقدمة للمكتب'] },
     ],
   },
   {
@@ -204,7 +217,7 @@ export const GROUPS = [
       { key: 'freight', label: 'النولون', type: 'number' },
     ],
   },
-  { key: 'invoice', label: 'أصناف الفاتورة', custom: 'invoice' },
+  { key: 'invoice', label: 'الأصناف والمواد', custom: 'invoice' },
   { key: 'costs', label: 'التكاليف', custom: 'costs' },
   { key: 'outstanding', label: 'معلقات الملف', custom: 'outstanding' },
   {
@@ -237,6 +250,7 @@ export function emptyShipment() {
     stages: {},
     log: [],
     invoiceLines: [],
+    followups: [],
     customCosts: [],
     outstanding: [],
     costs: emptyCosts(),

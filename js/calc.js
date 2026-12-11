@@ -159,6 +159,22 @@ export function cifValue(s) {
   return invoiceTotal(s) + num(s.freight) + costAmount(s, 'insurance');
 }
 
+/* ---------- متابعة مكتب التخليص ---------- */
+export function openFollowups(s) {
+  return (Array.isArray(s.followups) ? s.followups : []).filter((f) => f.state === 'waiting');
+}
+
+export function overdueFollowups(s) {
+  const t = todayISO();
+  return openFollowups(s).filter((f) => f.chaseDate && f.chaseDate <= t);
+}
+
+export function lastFollowup(s) {
+  const list = Array.isArray(s.followups) ? s.followups : [];
+  if (!list.length) return null;
+  return [...list].sort((a, b) => String(b.askedAt || '').localeCompare(String(a.askedAt || '')))[0];
+}
+
 /* ---------- ما يحتاج انتباه ---------- */
 export function outstandingOpen(s) {
   return (Array.isArray(s.outstanding) ? s.outstanding : []).filter((o) => !o.done);
@@ -184,6 +200,25 @@ export function issues(s) {
   }
   if (st.stuck) {
     list.push({ kind: 'stuck', sev: 2, label: `متوقف عند مرحلة ${st.current.short}`, detail: `${daysPhrase(st.sinceCurrent)} بدون حركة` });
+  }
+  const overdue = overdueFollowups(s);
+  if (overdue.length) {
+    const f0 = overdue[0];
+    const late = dayDiff(f0.chaseDate, todayISO());
+    list.push({
+      kind: 'followup',
+      sev: 1,
+      label: `مكتب التخليص متأخر ${late > 0 ? daysPhrase(late) : ''}`.trim(),
+      detail: `${s.officeName || 'المكتب'}: ${f0.asked || 'سؤال بانتظار رد'}`,
+    });
+  } else if (openFollowups(s).length) {
+    const f0 = openFollowups(s)[0];
+    list.push({
+      kind: 'followup',
+      sev: 2,
+      label: 'بانتظار رد مكتب التخليص',
+      detail: `${s.officeName || 'المكتب'}: ${f0.asked || 'سؤال مفتوح'}`,
+    });
   }
   const open = outstandingOpen(s);
   if (open.length) {
