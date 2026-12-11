@@ -41,10 +41,10 @@ function materialSheet(caseId, materialId) {
     </div>
     <div class="field">
       <label class="field-label" for="mRatio">نسبة الاستخدام %</label>
-      <input class="input" type="number" inputmode="decimal" step="any" id="mRatio" value="${esc(m ? m.ratio : '')}" placeholder="مثال: 0.85">
-      <div class="tiny muted" style="margin-top:3px">نسبة المادة الخام داخل المنتج المصدر، بالنسبة المئوية. مثال: 90 تعني إن كل 100 كيلو منتج مصدر فيها 90 كيلو مادة خام.</div>
+      <input class="input" type="number" inputmode="decimal" step="any" id="mRatio" value="${esc(m ? m.ratio : '')}" placeholder="٪">
+      <div class="tiny muted" id="ratioHint" style="margin-top:3px">نسبة المادة الخام داخل المنتج المصدر، بالنسبة المئوية. النسبة بتتسجل لكل مادة في كل حالة، وقابلة للتعديل في أي وقت.</div>
     </div>`;
-  openSheet({
+  const sheet = openSheet({
     title: materialId ? 'تعديل مادة' : 'إضافة مادة',
     body,
     actions: [
@@ -78,6 +78,21 @@ function materialSheet(caseId, materialId) {
       },
     ],
   });
+
+  /* اقتراح النسبة من آخر استخدام — قابل للتعديل، مش قاعدة */
+  const nameEl = sheet.querySelector('#mName');
+  const ratioEl = sheet.querySelector('#mRatio');
+  const hintEl = sheet.querySelector('#ratioHint');
+  const suggest = () => {
+    const key = nameEl.value.trim();
+    if (!key) return;
+    const last = lib.get(key);
+    if (last === undefined) return;
+    if (!ratioEl.value) ratioEl.value = last;
+    hintEl.innerHTML = `آخر نسبة سجلتها لـ«${esc(key)}» كانت ${esc(plain(last))}% — مقترح قابل للتعديل، ومش قاعدة ثابتة.`;
+  };
+  nameEl.addEventListener('change', suggest);
+  nameEl.addEventListener('blur', suggest);
 }
 
 function certSheet(caseId, certId) {
