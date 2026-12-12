@@ -2,8 +2,8 @@
    المرفقات: صور وملفات PDF محفوظة على الجهاز
    ============================================================ */
 
-import * as store from '../store.js';
-import { esc, toast } from '../util.js';
+import * as store from './store.js';
+import { esc, toast } from './util.js';
 
 export function attachmentsBlock(list, label = 'المرفقات') {
   const rows = (list || []).map(attRow).join('');
