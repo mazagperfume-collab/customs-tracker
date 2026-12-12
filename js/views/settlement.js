@@ -113,7 +113,10 @@ function certSheet(caseId, certId) {
     attachments: c && Array.isArray(c.attachments) ? c.attachments : [], lines: startLines,
   };
 
-  const lineRow = (l) => `<div class="cert-line" data-id="${esc(l.id)}">
+  const lineRow = (l) => {
+    const mat = mats.find((m) => m.id === l.materialId);
+    const autoRatio = l.ratio === '' || l.ratio === undefined ? (mat ? mat.ratio : '') : '';
+    return `<div class="cert-line" data-id="${esc(l.id)}" data-auto="${esc(autoRatio)}">
     <select class="select cl-mat">
       <option value="">— المادة —</option>
       ${mats.map((m) => `<option value="${esc(m.id)}" ${l.materialId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
@@ -122,6 +125,7 @@ function certSheet(caseId, certId) {
     <input class="input cl-ratio" type="number" inputmode="decimal" step="any" placeholder="النسبة %" value="${esc(l.ratio)}">
     <button class="btn ghost btn-sm cl-del" type="button">حذف</button>
   </div>`;
+  };
 
   const body = `
     <div class="field-row">
@@ -227,13 +231,18 @@ function certSheet(caseId, certId) {
     sel.addEventListener('change', () => {
       const m = mats.find((x) => x.id === sel.value);
       const ratioEl = row.querySelector('.cl-ratio');
-      if (m && !ratioEl.value) ratioEl.value = m.ratio;
+      if (!m) return;
+      const auto = row.dataset.auto;
+      if (!ratioEl.value || ratioEl.value === auto) {
+        ratioEl.value = m.ratio;
+        row.dataset.auto = m.ratio;
+      }
     });
   };
   linesEl.querySelectorAll('.cert-line').forEach(bindLine);
   wrap.querySelector('#addCertLine').addEventListener('click', () => {
     const div = document.createElement('div');
-    div.innerHTML = lineRow({ id: uid(), materialId: mats[0] ? mats[0].id : '', qty: '', ratio: mats[0] ? mats[0].ratio : '' });
+    div.innerHTML = lineRow({ id: uid(), materialId: mats[0] ? mats[0].id : '', qty: '', ratio: '' });
     const row = div.firstElementChild;
     linesEl.appendChild(row);
     bindLine(row);
