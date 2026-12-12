@@ -3,10 +3,11 @@
    ============================================================ */
 
 import * as store from '../store.js';
-import { SETTLEMENT_STATES, UOMS } from '../schema.js';
+import { SETTLEMENT_STATES, UOMS, CERT_TYPES } from '../schema.js';
 import { settlementEnd, settlementDeadline, settlementState, settlementGuarantee } from './settlements.js';
 import { settlementCalc, consumedFor } from '../calc.js';
 import { esc, money, plain, fmtDate, todayISO, openSheet, toast, confirmSheet, dayDiff, num, uid } from '../util.js';
+import { attachmentsBlock, bindAttachments } from '../attach.js';
 
 function ratioLibrary() {
   const map = new Map();
@@ -99,72 +100,145 @@ function certSheet(caseId, certId) {
   const s = store.state.settlements.find((x) => x.id === caseId);
   const c = certId ? (s.certificates || []).find((x) => x.id === certId) : null;
   const mats = s.materials || [];
+  const startLines = c && Array.isArray(c.lines) && c.lines.length
+    ? c.lines.map((l) => ({ ...l }))
+    : [{ id: uid(), materialId: (c && c.materialId) || (mats[0] ? mats[0].id : ''), qty: c ? c.qty : '', ratio: '' }];
+  const draft = {
+    id: c ? c.id : '', no: c ? c.no : '', date: c ? c.date : todayISO(),
+    certType: c ? c.certType : '', product: c ? c.product : '', productCode: c ? c.productCode : '',
+    tradeName: c ? c.tradeName : '', declNo: c ? c.declNo : '', declDate: c ? c.declDate : '',
+    port: c ? c.port : '', dest: c ? c.dest : '', unit: c ? c.unit : '',
+    netWeight: c ? c.netWeight : '', grossWeight: c ? c.grossWeight : '', packages: c ? c.packages : '',
+    finalReleaseDate: c ? c.finalReleaseDate : '', icaNo: c ? c.icaNo : '', icaDate: c ? c.icaDate : '',
+    attachments: c && Array.isArray(c.attachments) ? c.attachments : [], lines: startLines,
+  };
+
+  const lineRow = (l) => `<div class="cert-line" data-id="${esc(l.id)}">
+    <select class="select cl-mat">
+      <option value="">— المادة —</option>
+      ${mats.map((m) => `<option value="${esc(m.id)}" ${l.materialId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
+    </select>
+    <input class="input cl-qty" type="number" inputmode="decimal" step="any" placeholder="الكمية المصدرة" value="${esc(l.qty)}">
+    <input class="input cl-ratio" type="number" inputmode="decimal" step="any" placeholder="النسبة %" value="${esc(l.ratio)}">
+    <button class="btn ghost btn-sm cl-del" type="button">حذف</button>
+  </div>`;
+
   const body = `
     <div class="field-row">
-      <div class="field">
-        <label class="field-label" for="cNo">رقم الشهادة</label>
-        <input class="input" type="text" id="cNo" value="${esc(c ? c.no : '')}">
-      </div>
-      <div class="field">
-        <label class="field-label" for="cDate">التاريخ</label>
-        <input class="input" type="date" id="cDate" value="${esc(c ? c.date : todayISO())}">
-      </div>
+      <div class="field"><label class="field-label" for="cNo">رقم الشهادة</label>
+        <input class="input" type="text" id="cNo" value="${esc(draft.no)}"></div>
+      <div class="field"><label class="field-label" for="cDate">التاريخ</label>
+        <input class="input" type="date" id="cDate" value="${esc(draft.date)}"></div>
     </div>
-    <div class="field">
-      <label class="field-label" for="cProduct">المنتج المصدر</label>
-      <input class="input" type="text" id="cProduct" value="${esc(c ? c.product : '')}" placeholder="مواسير 25 مم، وصلات…">
-    </div>
-    <div class="field">
-      <label class="field-label" for="cMat">المادة الخام</label>
-      <select class="select" id="cMat">
-        <option value="">— اختر —</option>
-        ${mats.map((m) => `<option value="${esc(m.id)}" ${c && c.materialId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
-      </select>
+    <div class="field"><label class="field-label" for="cType">نوع الشهادة</label>
+      <select class="select" id="cType"><option value="">— اختر —</option>
+      ${CERT_TYPES.map((t) => `<option value="${esc(t)}" ${draft.certType === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+    <div class="field"><label class="field-label" for="cProduct">المنتج المصدر</label>
+      <input class="input" type="text" id="cProduct" value="${esc(draft.product)}" placeholder="مواسير 25 مم، وصلات…"></div>
+    <div class="field-row">
+      <div class="field"><label class="field-label" for="cCode">كود المنتج</label>
+        <input class="input" type="text" id="cCode" value="${esc(draft.productCode)}"></div>
+      <div class="field"><label class="field-label" for="cTrade">الاسم التجاري</label>
+        <input class="input" type="text" id="cTrade" value="${esc(draft.tradeName)}"></div>
     </div>
     <div class="field-row">
-      <div class="field">
-        <label class="field-label" for="cQty">الكمية المصدرة</label>
-        <input class="input" type="number" inputmode="decimal" step="any" id="cQty" value="${esc(c ? c.qty : '')}">
-      </div>
-      <div class="field">
-        <label class="field-label" for="cUnit">الوحدة</label>
-        <input class="input" type="text" id="cUnit" list="uomCase2" value="${esc(c ? c.unit : '')}">
-        <datalist id="uomCase2">${UOMS.map((u) => `<option value="${esc(u)}">`).join('')}</datalist>
-      </div>
-    </div>`;
-  openSheet({
-    title: certId ? 'تعديل شهادة صادر' : 'شهادة صادر',
-    body,
-    actions: [
-      certId ? {
-        label: 'حذف', kind: 'ghost', onClick: async () => {
-          const cur = store.state.settlements.find((x) => x.id === caseId);
-          cur.certificates = (cur.certificates || []).filter((x) => x.id !== certId);
-          await store.saveSettlement(cur);
-          toast('تم الحذف');
-        },
-      } : { label: 'إلغاء', kind: 'ghost', onClick: () => {} },
-      {
-        label: 'حفظ', kind: 'primary', onClick: async (wrap) => {
-          const cur = store.state.settlements.find((x) => x.id === caseId);
-          const item = {
-            id: certId || uid(),
-            no: wrap.querySelector('#cNo').value.trim(),
-            date: wrap.querySelector('#cDate').value,
-            product: wrap.querySelector('#cProduct').value.trim(),
-            materialId: wrap.querySelector('#cMat').value,
-            qty: wrap.querySelector('#cQty').value === '' ? '' : Number(wrap.querySelector('#cQty').value),
-            unit: wrap.querySelector('#cUnit').value.trim(),
-          };
-          if (certId) cur.certificates = (cur.certificates || []).map((x) => (x.id === certId ? item : x));
-          else cur.certificates = [...(cur.certificates || []), item];
-          await store.saveSettlement(cur);
-          toast('تم الحفظ');
-          return true;
-        },
-      },
-    ],
+      <div class="field"><label class="field-label" for="cDeclNo">رقم بيان التصدير</label>
+        <input class="input" type="text" id="cDeclNo" value="${esc(draft.declNo)}"></div>
+      <div class="field"><label class="field-label" for="cDeclDate">تاريخ البيان</label>
+        <input class="input" type="date" id="cDeclDate" value="${esc(draft.declDate)}"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label class="field-label" for="cPort">الميناء أو المنفذ</label>
+        <input class="input" type="text" id="cPort" value="${esc(draft.port)}"></div>
+      <div class="field"><label class="field-label" for="cDest">الجهة أو الدولة المستوردة</label>
+        <input class="input" type="text" id="cDest" value="${esc(draft.dest)}"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label class="field-label" for="cNet">الوزن الصافي</label>
+        <input class="input" type="number" inputmode="decimal" step="any" id="cNet" value="${esc(draft.netWeight)}"></div>
+      <div class="field"><label class="field-label" for="cGross">الوزن القائم</label>
+        <input class="input" type="number" inputmode="decimal" step="any" id="cGross" value="${esc(draft.grossWeight)}"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label class="field-label" for="cPkgs">عدد الطرود</label>
+        <input class="input" type="number" inputmode="numeric" id="cPkgs" value="${esc(draft.packages)}"></div>
+      <div class="field"><label class="field-label" for="cFinal">تاريخ الإفراج النهائي</label>
+        <input class="input" type="date" id="cFinal" value="${esc(draft.finalReleaseDate)}"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label class="field-label" for="cIca">رقم موافقة الرقابة الصناعية</label>
+        <input class="input" type="text" id="cIca" value="${esc(draft.icaNo)}"></div>
+      <div class="field"><label class="field-label" for="cIcaDate">تاريخها</label>
+        <input class="input" type="date" id="cIcaDate" value="${esc(draft.icaDate)}"></div>
+    </div>
+    <div class="fgroup-title" style="margin-top:8px">المواد والنسب في الشهادة</div>
+    <div id="certLines">${startLines.map(lineRow).join('')}</div>
+    <button class="btn ghost btn-sm" type="button" id="addCertLine">+ مادة</button>
+    <div class="field" style="margin-top:8px"><label class="field-label" for="cUnit">وحدة الكميات</label>
+      <input class="input" type="text" id="cUnit" list="uomCase3" value="${esc(draft.unit)}" placeholder="كيلو، متر، قطعة">
+      <datalist id="uomCase3">${UOMS.map((u) => `<option value="${esc(u)}">`).join('')}</datalist></div>
+    ${attachmentsBlock(draft.attachments, 'مرفقات الشهادة')}`;
+
+  const actions = [
+    certId ? { label: 'حذف', kind: 'ghost', onClick: async () => {
+        const cur = store.state.settlements.find((x) => x.id === caseId);
+        cur.certificates = (cur.certificates || []).filter((x) => x.id !== certId);
+        await store.saveSettlement(cur);
+        toast('تم الحذف');
+      } } : { label: 'إلغاء', kind: 'ghost', onClick: () => {} },
+    { label: 'حفظ', kind: 'primary', onClick: async (wrap) => {
+        const cur = store.state.settlements.find((x) => x.id === caseId);
+        const lines = [...wrap.querySelectorAll('.cert-line')].map((r) => ({
+          id: r.dataset.id,
+          materialId: r.querySelector('.cl-mat').value,
+          qty: r.querySelector('.cl-qty').value === '' ? '' : Number(r.querySelector('.cl-qty').value),
+          ratio: r.querySelector('.cl-ratio').value === '' ? '' : Number(r.querySelector('.cl-ratio').value),
+        })).filter((l) => l.materialId);
+        if (!lines.length) { toast('اختار مادة واحدة على الأقل', 'error'); return false; }
+        const item = { ...draft,
+          no: wrap.querySelector('#cNo').value.trim(), date: wrap.querySelector('#cDate').value,
+          certType: wrap.querySelector('#cType').value, product: wrap.querySelector('#cProduct').value.trim(),
+          productCode: wrap.querySelector('#cCode').value.trim(), tradeName: wrap.querySelector('#cTrade').value.trim(),
+          declNo: wrap.querySelector('#cDeclNo').value.trim(), declDate: wrap.querySelector('#cDeclDate').value,
+          port: wrap.querySelector('#cPort').value.trim(), dest: wrap.querySelector('#cDest').value.trim(),
+          netWeight: wrap.querySelector('#cNet').value === '' ? '' : Number(wrap.querySelector('#cNet').value),
+          grossWeight: wrap.querySelector('#cGross').value === '' ? '' : Number(wrap.querySelector('#cGross').value),
+          packages: wrap.querySelector('#cPkgs').value === '' ? '' : Number(wrap.querySelector('#cPkgs').value),
+          finalReleaseDate: wrap.querySelector('#cFinal').value,
+          icaNo: wrap.querySelector('#cIca').value.trim(), icaDate: wrap.querySelector('#cIcaDate').value,
+          unit: wrap.querySelector('#cUnit').value.trim(), lines,
+          attachments: draft.attachments || [],
+        };
+        if (certId) cur.certificates = (cur.certificates || []).map((x) => (x.id === certId ? item : x));
+        else cur.certificates = [...(cur.certificates || []), item];
+        await store.saveSettlement(cur);
+        toast('تم حفظ الشهادة');
+        return true;
+      } },
+  ];
+
+  const wrap = openSheet({ title: certId ? 'تعديل شهادة صادر' : 'شهادة صادر', body, actions });
+  bindAttachments(wrap, () => draft);
+
+  const linesEl = wrap.querySelector('#certLines');
+  const bindLine = (row) => {
+    row.querySelector('.cl-del').addEventListener('click', () => row.remove());
+    const sel = row.querySelector('.cl-mat');
+    sel.addEventListener('change', () => {
+      const m = mats.find((x) => x.id === sel.value);
+      const ratioEl = row.querySelector('.cl-ratio');
+      if (m && !ratioEl.value) ratioEl.value = m.ratio;
+    });
+  };
+  linesEl.querySelectorAll('.cert-line').forEach(bindLine);
+  wrap.querySelector('#addCertLine').addEventListener('click', () => {
+    const div = document.createElement('div');
+    div.innerHTML = lineRow({ id: uid(), materialId: mats[0] ? mats[0].id : '', qty: '', ratio: mats[0] ? mats[0].ratio : '' });
+    const row = div.firstElementChild;
+    linesEl.appendChild(row);
+    bindLine(row);
   });
+  return wrap;
 }
 
 export default function settlementCase({ param }) {
@@ -202,15 +276,25 @@ export default function settlementCase({ param }) {
   }).join('');
 
   const certRows = (s.certificates || []).map((c) => {
-    const m = (s.materials || []).find((x) => x.id === c.materialId);
-    const consumed = m ? consumedFor(c.qty, m.ratio) : 0;
+    const lines = Array.isArray(c.lines) && c.lines.length
+      ? c.lines
+      : (c.materialId ? [{ materialId: c.materialId, qty: c.qty, ratio: '' }] : []);
+    let total = 0;
+    const detail = lines.map((l) => {
+      const m = (s.materials || []).find((x) => x.id === l.materialId);
+      const ratio = l.ratio === '' || l.ratio === undefined ? (m ? m.ratio : 0) : l.ratio;
+      const consumed = consumedFor(l.qty, ratio);
+      total += consumed;
+      return `<div class="tiny muted">${esc(m ? m.name : 'مادة')}: ${esc(plain(l.qty))} ${esc(c.unit || '')} × ${esc(plain(ratio))}% = ${esc(plain(consumed))} ${esc(m ? m.unit : '')}</div>`;
+    }).join('');
+    const meta = [c.certType, c.declNo ? 'بيان ' + c.declNo : '', c.port, c.dest].filter(Boolean).map((x) => esc(x)).join(' · ');
     return `<button class="g-row" type="button" data-c="${esc(c.id)}">
       <div class="g-main">
         <div class="g-type">${esc(c.no || 'شهادة')} ${c.product ? '· ' + esc(c.product) : ''}</div>
-        <div class="tiny muted">${c.date ? esc(fmtDate(c.date)) : ''}${m ? ' · ' + esc(m.name) : ''}</div>
-        <div class="tiny muted">${esc(plain(c.qty))} ${esc(c.unit || '')} × ${esc(plain(m ? m.ratio : 0))}% = ${esc(plain(consumed))} ${esc(m ? m.unit : '')}</div>
+        <div class="tiny muted">${c.date ? esc(fmtDate(c.date)) : ''}${meta ? ' · ' + meta : ''}${(c.attachments || []).length ? ' · 📎 ' + (c.attachments || []).length : ''}</div>
+        ${detail}
       </div>
-      <span class="g-amount num">${esc(plain(consumed))}</span>
+      <span class="g-amount num">${esc(plain(total))}</span>
     </button>`;
   }).join('');
 

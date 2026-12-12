@@ -147,16 +147,30 @@ function normalizeSettlement(raw) {
   s.refundAmount = s.refundAmount === '' || s.refundAmount === undefined ? '' : num(s.refundAmount);
   if (!SETTLEMENT_STATES.some((x) => x.key === s.state)) s.state = 'permit';
   s.outstanding = Array.isArray(s.outstanding) ? s.outstanding.map((o) => ({ id: o.id || uid(), text: o.text || '', done: !!o.done })) : [];
+  s.attachments = Array.isArray(s.attachments) ? s.attachments.filter((a) => a && a.id) : [];
   s.materials = Array.isArray(s.materials) ? s.materials.map((m) => ({
     id: m.id || uid(), name: m.name || '', unit: m.unit || 'كيلو',
     importedQty: m.importedQty === '' || m.importedQty === undefined ? '' : num(m.importedQty),
     ratio: m.ratio === '' || m.ratio === undefined ? '' : num(m.ratio),
   })) : [];
-  s.certificates = Array.isArray(s.certificates) ? s.certificates.map((c) => ({
-    id: c.id || uid(), no: c.no || '', date: c.date || '', product: c.product || '',
-    qty: c.qty === '' || c.qty === undefined ? '' : num(c.qty), unit: c.unit || '',
-    materialId: c.materialId || '',
-  })) : [];
+  s.certificates = Array.isArray(s.certificates) ? s.certificates.map((c) => {
+    const mats = Array.isArray(c.lines) && c.lines.length
+      ? c.lines.map((l) => ({ id: l.id || uid(), materialId: l.materialId || '', qty: l.qty === '' || l.qty === undefined ? '' : num(l.qty), ratio: l.ratio === '' || l.ratio === undefined ? '' : num(l.ratio) }))
+      : (c.materialId ? [{ id: uid(), materialId: c.materialId, qty: c.qty === '' || c.qty === undefined ? '' : num(c.qty), ratio: '' }] : []);
+    return {
+      id: c.id || uid(), no: c.no || '', date: c.date || '', product: c.product || '',
+      qty: c.qty === '' || c.qty === undefined ? '' : num(c.qty), unit: c.unit || '',
+      declNo: c.declNo || '', declDate: c.declDate || '', port: c.port || '', dest: c.dest || '',
+      certType: c.certType || '', productCode: c.productCode || '', tradeName: c.tradeName || '',
+      netWeight: c.netWeight === '' || c.netWeight === undefined ? '' : num(c.netWeight),
+      grossWeight: c.grossWeight === '' || c.grossWeight === undefined ? '' : num(c.grossWeight),
+      packages: c.packages === '' || c.packages === undefined ? '' : num(c.packages),
+      finalReleaseDate: c.finalReleaseDate || '', icaNo: c.icaNo || '', icaDate: c.icaDate || '',
+      attachments: Array.isArray(c.attachments) ? c.attachments.filter((a) => a && a.id) : [],
+      materialId: c.materialId || '',
+      lines: mats,
+    };
+  }) : [];
 
   return s;
 }
@@ -227,6 +241,25 @@ export async function removeAll() {
   try { await db.clear('guarantees'); } catch (e) {}
   try { await db.clear('settlements'); } catch (e) {}
   emit();
+}
+
+/* ---------- المرفقات (على الجهاز) ---------- */
+export async function saveAttachment(file, extra = {}) {
+  const id = uid();
+  const meta = { id, name: file.name || 'مرفق', type: file.type || '', size: file.size || 0, at: new Date().toISOString(), ...extra };
+  await db.put({ id, meta, blob: file }, 'attachments');
+  return meta;
+}
+
+export async function attachmentUrl(id) {
+  const rows = await db.all('attachments');
+  const rec = rows.find((a) => a.id === id);
+  if (!rec || !rec.blob) return '';
+  return URL.createObjectURL(rec.blob);
+}
+
+export async function removeAttachment(id) {
+  await db.del(id, 'attachments');
 }
 
 /* ---------- التسويات ---------- */

@@ -3,7 +3,8 @@
    ============================================================ */
 
 import * as store from '../store.js';
-import { GUARANTEE_TYPES, GUARANTEE_STATUSES, BENEFICIARIES, CURRENCIES, GUARANTEE_WARN_DAYS, emptyGuarantee } from '../schema.js';
+import { GUARANTEE_TYPES, GUARANTEE_STATUSES, BENEFICIARIES, CURRENCIES, GUARANTEE_WARN_DAYS, GUARANTEE_PURPOSES, emptyGuarantee } from '../schema.js';
+import { attachmentsBlock, bindAttachments } from '../attach.js';
 import { esc, money, plain, fmtDate, todayISO, openSheet, toast, confirmSheet, dayDiff } from '../util.js';
 
 const FILTERS = [
@@ -216,9 +217,51 @@ export function guaranteeSheet(id, presetShipmentId) {
       </select>
     </div>
     <div class="field">
+      <label class="field-label" for="gPurpose">غرض الضمان</label>
+      <input class="input" type="text" id="gPurpose" list="purposeList" value="${esc(g.purpose || '')}" placeholder="تسوية سماح مؤقت، معاينة…">
+      <datalist id="purposeList">${GUARANTEE_PURPOSES.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
+    </div>
+    <div class="field">
+      <label class="field-label" for="gDecl">رقم البيان أو ACID المرتبط</label>
+      <input class="input" type="text" id="gDecl" value="${esc(g.declRef || '')}">
+    </div>
+    <div class="field">
+      <label class="field-label" for="gOffice">الإدارة الجمركية والمنفذ</label>
+      <input class="input" type="text" id="gOffice" value="${esc(g.customsOffice || '')}" placeholder="مصلحة الجمارك — إدارة … / الميناء">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label class="field-label" for="gRenew">تاريخ التجديد أو التمديد</label>
+        <input class="input" type="date" id="gRenew" value="${esc(g.renewalDate || '')}">
+      </div>
+      <div class="field">
+        <label class="field-label" for="gCash">الغطاء النقدي المدفوع</label>
+        <input class="input" type="number" inputmode="decimal" step="any" id="gCash" value="${esc(g.cashCover)}">
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="gBranch">فرع البنك</label>
+      <input class="input" type="text" id="gBranch" value="${esc(g.bankBranch || '')}">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label class="field-label" for="gRelease">تاريخ فك الحجز</label>
+        <input class="input" type="date" id="gRelease" value="${esc(g.releaseDate || '')}">
+      </div>
+      <div class="field">
+        <label class="field-label" for="gClear">رقم المخالصة</label>
+        <input class="input" type="text" id="gClear" value="${esc(g.clearanceNo || '')}">
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="gOwner">مسؤول المتابعة</label>
+      <input class="input" type="text" id="gOwner" value="${esc(g.owner || '')}">
+    </div>
+    <div class="field">
       <label class="field-label" for="gNotes">ملاحظات</label>
       <textarea class="textarea" id="gNotes">${esc(g.notes || '')}</textarea>
-    </div>`;
+    </div>
+    ${attachmentsBlock(g.attachments)}`;
 
   const actions = [
     id ? {
@@ -247,6 +290,16 @@ export function guaranteeSheet(id, presetShipmentId) {
           status: wrap.querySelector('#gStatus').value,
           shipmentId: wrap.querySelector('#gShip').value,
           notes: wrap.querySelector('#gNotes').value.trim(),
+          purpose: wrap.querySelector('#gPurpose').value.trim(),
+          declRef: wrap.querySelector('#gDecl').value.trim(),
+          customsOffice: wrap.querySelector('#gOffice').value.trim(),
+          renewalDate: wrap.querySelector('#gRenew').value,
+          cashCover: wrap.querySelector('#gCash').value === '' ? '' : Number(wrap.querySelector('#gCash').value),
+          bankBranch: wrap.querySelector('#gBranch').value.trim(),
+          releaseDate: wrap.querySelector('#gRelease').value,
+          clearanceNo: wrap.querySelector('#gClear').value.trim(),
+          owner: wrap.querySelector('#gOwner').value.trim(),
+          attachments: g.attachments || [],
         };
         await store.saveGuarantee(out);
         toast('تم حفظ الضمان');
@@ -258,6 +311,7 @@ export function guaranteeSheet(id, presetShipmentId) {
   const wrap = openSheet({ title: id ? 'تعديل ضمان' : 'ضمان جديد', body, actions });
   const typeSel = wrap.querySelector('#gType');
   const benSel = wrap.querySelector('#gBen');
+  bindAttachments(wrap, () => g);
   typeSel.addEventListener('change', () => { wrap.querySelector('#gTypeOtherWrap').hidden = typeSel.value !== 'أخرى'; });
   benSel.addEventListener('change', () => { wrap.querySelector('#gBenOtherWrap').hidden = benSel.value !== 'جهة أخرى'; });
   return wrap;

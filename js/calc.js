@@ -318,10 +318,16 @@ export function materialSettlement(s, material) {
   let consumed = 0;
   let used = 0;
   for (const c of Array.isArray(s.certificates) ? s.certificates : []) {
-    if (c.materialId !== material.id) continue;
-    exported += num(c.qty);
-    consumed += consumedFor(c.qty, material.ratio);
-    used += 1;
+    const lines = Array.isArray(c.lines) && c.lines.length ? c.lines : (c.materialId ? [{ materialId: c.materialId, qty: c.qty, ratio: '' }] : []);
+    let hit = false;
+    for (const l of lines) {
+      if (l.materialId !== material.id) continue;
+      const ratio = l.ratio === '' || l.ratio === undefined ? material.ratio : l.ratio;
+      exported += num(l.qty);
+      consumed += consumedFor(l.qty, ratio);
+      hit = true;
+    }
+    if (hit) used += 1;
   }
   const remaining = imported - consumed;
   const percent = imported ? (consumed / imported) * 100 : 0;

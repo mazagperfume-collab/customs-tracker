@@ -60,6 +60,14 @@ export const BENEFICIARIES = ['مصلحة الجمارك', 'الميناء', 'ا
 
 export const GUARANTEE_WARN_DAYS = 30;
 
+export const GUARANTEE_PURPOSES = ['تسوية سماح مؤقت', 'معاينة', 'مخالفة جمركية', 'جدية تعاقد', 'إفراج مشروط'];
+
+export const CERT_TYPES = ['بيان صادر', 'شهادة منشأ', 'إفراج تصدير', 'شهادة رقابة صناعية'];
+
+export function emptyCertLine() {
+  return { id: '', materialId: '', qty: '', ratio: '' };
+}
+
 export function emptyGuarantee() {
   return {
     id: '',
@@ -76,6 +84,16 @@ export function emptyGuarantee() {
     status: 'submitted',
     shipmentId: '',
     notes: '',
+    purpose: '',
+    declRef: '',
+    customsOffice: '',
+    renewalDate: '',
+    cashCover: '',
+    bankBranch: '',
+    releaseDate: '',
+    clearanceNo: '',
+    owner: '',
+    attachments: [],
     createdAt: '',
     updatedAt: '',
   };
